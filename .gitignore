@@ -1,0 +1,11 @@
+# 원본 응답 캐시 (자동 생성, 필요 시 재수집)
+cache/
+# 검증 스크린샷
+screenshots/
+# 로컬 렌더링 검증 스크립트 (배포 대상 아님)
+verify.py
+
+# OS / 편집기
+.DS_Store
+__pycache__/
+*.pyc

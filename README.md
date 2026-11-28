@@ -1,0 +1,216 @@
+# BTC 사이클 대시보드
+
+`https://cryptodan.vercel.app` (Crypto Dan · 암호화폐 사이클 분석 Dashboard Beta)의 22개 지표를
+**무료·공개 API만으로 직접 수집·계산**해 보여주는 개인용 웹 대시보드입니다.
+서버·빌드 없이 `index.html` 하나로 열리고, Vercel·GitHub Pages 같은 정적 호스팅에 그대로 올릴 수 있습니다.
+
+> 모든 수치는 공개 원자료에서 실제로 받아 계산한 값입니다. **더미·가상 값은 없습니다.**
+> 무료 소스로 완전히 같게 재현되지 않는 지표는 화면과 이 문서에 `근사·대체` / `부분 수집`으로 표시했습니다.
+
+---
+
+## 1. 파일 구성
+
+| 파일 | 설명 |
+|---|---|
+| `update_data.py` | 데이터 수집·계산 파이프라인 (표준 라이브러리만 사용, `lxml` 1개만 외부 의존) |
+| `index.html` | 대시보드 본체 (Chart.js CDN, 한국어, 다크/라이트) |
+| `data.json` | 계산 결과 원본 (지표 22개 + KPI + 출처) |
+| `data.js` | 같은 내용을 `window.DASHBOARD_DATA` 로 감싼 파일 — `file://` 로 열어도 차트가 뜨게 함 |
+| `verify.py` | 헤드리스 브라우저로 렌더링·콘솔 에러·차트 픽셀을 확인하고 스크린샷을 저장 |
+| `screenshots/` | 검증 스크린샷 |
+| `cache/` | 원본 응답 캐시(자동 생성). 지우면 다음 실행 때 다시 받습니다 |
+
+---
+
+## 2. 빠른 시작
+
+```bash
+cd btc-cycle-dashboard
+python3 update_data.py          # 데이터 수집·계산 → data.json / data.js 생성
+# index.html 을 브라우저로 열기 (file:// 가능)
+```
+
+- 소요 시간: 캐시가 없을 때 약 2~4분(고래 CVD 제외), 캐시가 있으면 30초 안팎
+- `--whale-days 400` (기본 365) : 고래 CVD를 며칠치까지 모을지. 하루치 파일을 하나씩 받아 `cache/whale/` 에
+  쌓으므로 **처음 한 번만 오래 걸리고**(하루 약 2초), 다음부터는 새 날짜만 받습니다. 현재 400일치가 들어 있습니다.
+- `--skip-heavy` : 고래 CVD 수집을 건너뛰고 나머지만 갱신
+- `--stage whale` : 고래 CVD만 수집 (시간이 오래 걸릴 때 나눠 실행)
+- `--offline` : 네트워크 없이 캐시만으로 재계산
+
+브라우저 캐시 때문에 새 값이 안 보이면 페이지에서 **`데이터 다시 읽기`** 버튼을 누르세요.
+
+---
+
+## 3. 대시보드 기능
+
+- **상단 KPI 9개**: BTC 현재가·김치프리미엄·공포탐욕·MVRV Z·NUPL·200주선 대비·해시리본·ETF 5거래일·고래 순매수
+- **22개 지표 카드**: 최신 값 배지, 보조 통계, 인터랙티브 차트, 기간 필터(1년/3년/전체), 로그축 토글
+- **정확도 배지**: `직접 계산` / `근사·대체` / `부분 수집` / `미연동` — 카드마다 출처와 기준일 표시
+- **다크/라이트 테마** 토글 (설정은 브라우저에 저장)
+- 반응형: 데스크톱 2열, 모바일 1열
+
+---
+
+## 4. 22개 지표 구현 현황
+
+| # | 지표 | 구현 | 데이터 소스 | 구분 |
+|---|---|---|---|---|
+| 1 | 김치프리미엄 | 업비트 BTC/KRW ÷ (OKX BTC/USDT × USD/KRW) − 1 | Upbit API · OKX API · Frankfurter(ECB) | 직접 계산 |
+| 2 | 6개월봉(H1/H2) | 월봉을 반기로 합성, 연속 상승/하락 반기 수 표시 | Binance 일봉 + Kraken 주봉 | 직접 계산 |
+| 3 | 월봉 + RSI(14) | Wilder RSI 직접 계산 | Binance/Kraken 월봉 | 직접 계산 |
+| 4 | 공포·탐욕 | 원본 지수 + 30일/1년/전체 평균 | alternative.me API | 직접 |
+| 5 | 월봉 + 커스텀 볼린저밴드 | 월봉 종가, 기간 20·2σ (카드 내 파라미터 표기) | 월봉 종료가 | 직접 계산 |
+| 6 | Bottom→Top 기간 | 사이클 저점·고점 일자와 소요일·상승률 표 | 공개 사이클 기준일 + 일별 종가 | 직접 |
+| 7 | 25주선 + MACD | 주봉 SMA25, MACD(12,26,9) | 주봉 종가 | 직접 계산 |
+| 8 | 200/240주선 + RSI | 주봉 SMA200·SMA240, RSI14 | 주봉 종가 | 직접 계산 |
+| 9 | 해시리본 | 해시레이트 SMA30/SMA60 교차 → BUY 신호 | blockchain.info 해시레이트(5년) | 직접 계산 |
+| 10 | New Rainbow | 제네시스 경과일 대비 log-log 회귀 + σ 밴드 10단 | 일별 종가(2010~) | **근사**(자체 회귀) |
+| 11 | 월간 RSI 45/85 | 월간 RSI + 45·85 기준선, 기간 필터 | 월봉 종가 | 직접 계산 |
+| 12 | 밸류에이션 밴드(2026~) | 같은 회귀를 2026-01~2027-12로 투영 (−2σ~+2σ) | 자체 계산 | **근사** |
+| 13 | MVRV | 시총÷실현시총 | BGeometrics 무료(최근 4년) | 직접(공개 온체인) |
+| 14 | MVRV Z-Score | 원천 값 그대로 | BGeometrics | 직접 |
+| 15 | 실현가격 | 실현가격 + 시장가 비교 | BGeometrics + Binance | 직접 |
+| 16 | 손실 주소 | **손실 UTXO 비율(%)로 대체** | BGeometrics `utxos-in-loss-pct` | **대체** |
+| 17 | 공급 대비 이익/손실 % | 이익 공급 BTC ÷ (이익+손실 공급) | BGeometrics `supply-profit`·`supply-loss` | 직접 계산 |
+| 18 | NUPL | 원천 값 + 구간 라벨 | BGeometrics | 직접 |
+| 19 | HODL Waves(1주~1개월) | UTXO 나이 밴드별 BTC 수량 → 전체 대비 % 환산 | BGeometrics `hodl-waves-supply` | 직접 계산 |
+| 20 | 현물 ETF 순유입 | 미 전체 ETF 일별 순유입·누적 | Farside Investors 전체 데이터 표 | 직접 |
+| 21 | 고래 현물 CVD($1M~$10M) | 바이낸스 BTCUSDT aggTrades 중 체결금액 100만~1000만 달러의 일별 순매수와 누적 CVD | Binance Data Vision 원본 | **부분 수집**(400일: 2025-10-24~2026-11-27) |
+| 22 | 미국 매크로 | BTC 월말, S&P500, CPI YoY, 기준금리 상단 | Binance / Nasdaq(SPY) / BLS / NY Fed | 직접(일부 대체) |
+
+---
+
+## 5. 무료 데이터 한계와 대체 내역
+
+이 환경에서 실제로 막히거나 값을 낼 수 없어 **다른 공개 소스로 대체**한 부분입니다.
+
+| 원래 요구 | 이 환경에서의 상태 | 대신 쓴 것 |
+|---|---|---|
+| Binance 현물 REST API (`api.binance.com`) | **HTTP 451(지역 차단)** | OKX 공개 API(김치프리미엄·최근 시세), Binance Data Vision 공개 아카이브(캔들·aggTrades) |
+| FRED (`fred.stlouisfed.org`) | 접속 타임아웃 | CPI → BLS 공개 API, 기준금리 → NY Fed EFFR API, S&P500 → Nasdaq |
+| Yahoo Finance ^GSPC | HTTP 429(과다 요청) | Nasdaq SPY 일별 종가 → **S&P500 지수가 아닌 SPY ETF 가격**(지수의 약 1/10 수준). 카드에 명시 |
+| CoinMetrics Community API | HTTP 403 | BGeometrics 무료 플랜 |
+| CoinGecko | 키 요구(401) | 미사용(가격은 Binance Data Vision/OKX/Kraken 사용) |
+| CryptoCompare | 키 요구(401) | 미사용 |
+| "주소(Addresses) in Loss" | 무료 공개 소스 없음 | BGeometrics **손실 UTXO 비율**로 대체(방향 동일, 절대 수준 다름) |
+| New Rainbow / 밸류에이션 밴드 | Crypto Dan 고유 피팅 상수 비공개 | 공개 가격으로 같은 방식(log 회귀 + 잔차 σ 밴드)을 재현 → **값이 일치하지 않음** |
+| 고래 CVD 2021-01-01~ 전체 | 원본 aggTrades가 수년치 수십 GB | **최근 400일**만 수집(캐시 누적). `--whale-days`로 확장 가능 |
+
+**BGeometrics 무료 플랜 제약**: 시간당 10회, 하루 15회, 최근 4년 데이터만 제공합니다.
+7개 엔드포인트를 한 번에 부르면 시간당 한도를 거의 다 쓰므로, 스크립트는 **캐시를 우선 사용**하고
+한도에 걸리면 만료 캐시로 버팁니다. 그 사이 새로 받지 못한 지표는 카드에 `미연동`으로 표시되고
+다음 실행에서 자동 재시도됩니다. (한도 초과 시 응답 헤더 `X-RateLimit-Reset-Hour` 로 초기화 시각을 알려줍니다.)
+
+**김치프리미엄 환율**: ECB 기준 고시환율(Frankfurter)이라 주말·공휴일 값이 없습니다.
+카드의 실시간 값은 업비트 KRW-BTC를 (OKX BTC/USDT × 최근 환율)과 비교해 계산하며,
+업비트 USDT 원화가격 기준 프리미엄도 함께 표시합니다.
+
+**해시리본**: blockchain.info가 제공하는 최근 5년 해시레이트만 씁니다(전체 기간은 유료).
+
+---
+
+## 6. 자동 갱신
+
+### cron (서버·NAS·라즈베리파이)
+```cron
+10 7 * * * cd /path/btc-cycle-dashboard && /usr/bin/python3 update_data.py >> update.log 2>&1
+```
+`data.js`가 갱신되면 브라우저 새로고침만으로 최신 값이 보입니다.
+
+### Pickle 예약 작업(scheduled action)
+매일 아침 `update_data.py --skip-heavy` 를 돌리고 결과 요약을 받는 형태로 연결할 수 있습니다.
+(고래 CVD는 하루치만 추가되므로 `--whale-days 400` 으로 두면 1~2초 추가)
+
+### Vercel
+```bash
+npm i -g vercel
+cd btc-cycle-dashboard
+vercel --prod          # 정적 사이트로 배포 (index.html + data.js)
+```
+데이터 갱신은 위 cron이 만든 `data.js`를 다시 배포하거나, GitHub Actions에서
+`python3 update_data.py && git commit -am "data: $(date)" && git push` 로 처리하면 됩니다.
+
+### GitHub Pages
+`index.html`·`data.js`를 저장소 루트(또는 `docs/`)에 두고 Settings → Pages에서 지정.
+
+---
+
+## 7. 검증
+
+```bash
+CHROME_PATH=/usr/bin/google-chrome python3 verify.py   # Chrome 경로는 자동 탐색도 시도
+```
+- 로컬 HTTP 서버로 `index.html`을 띄우고 헤드리스 Chrome으로 열어
+- 콘솔 에러/페이지 예외를 수집하고
+- 캔버스 30개에 실제 픽셀이 그려졌는지 검사한 뒤
+- 스크린샷을 `screenshots/` 에 저장합니다.
+
+**2026-11-28 13:00 KST 실행 결과**
+
+```
+카드 22개 · 캔버스 30개 모두 렌더링 · 콘솔 에러 0
+콘솔 로그 0건 / 에러 0건
+지표 상태: 직접 계산 18 · 근사/대체 3 · 부분 수집 1 · 미연동 0
+```
+
+| 파일 | 내용 |
+|---|---|
+| `screenshots/01_top.png` | 상단 KPI + 김치프리미엄·6개월봉 카드 |
+| `screenshots/03_kimchi.png` | 김치프리미엄 |
+| `screenshots/04_halfyear.png` | 6개월봉 캔들 |
+| `screenshots/05_cycles.png` | 사이클 Bottom→Top 표 |
+| `screenshots/06_rainbow.png` | New Rainbow 밴드 |
+| `screenshots/07_valuations.png` | 2026~ 밸류에이션 밴드 |
+| `screenshots/08_mvrv.png` / `09_realized.png` / `10_hodl.png` | 온체인 지표 |
+| `screenshots/11_etf.png` / `12_whale.png` | ETF 순유입 · 고래 CVD |
+| `screenshots/13_hashribbons.png` | 해시리본 |
+| `screenshots/14_macro.png` | 미국 매크로 4종 |
+| `screenshots/15_light_top.png` | 라이트 테마 |
+| `screenshots/16_after_filters.png` | 기간·로그 필터 조작 후 |
+
+기간 필터(1년/3년/전체)와 로그축 토글을 전 카드에서 눌러 본 결과 차트 인스턴스 누수나 콘솔 에러는 없었습니다.
+
+---
+
+## 8. 문제 해결
+
+| 증상 | 원인 | 대응 |
+|---|---|---|
+| 특정 온체인 카드가 `미연동` | BGeometrics 시간당 10회 · 하루 15회 한도 | 1시간 뒤 재실행 (`cache/bgeo_*.json` 있으면 만료 캐시로 자동 대체) |
+| `binance klines YYYY-MM 404` | 이번 달 월간 아카이브가 아직 없음 | 정상. 최근 일별 파일로 자동 보충 |
+| 김치프리미엄 선이 끊김 | ECB 환율 주말 결측 | 정상 |
+| 차트가 안 보임 | `data.js` 없음 (스크립트 미실행) | `python3 update_data.py` 실행 |
+| 값이 갱신되지 않음 | 브라우저 캐시 | `데이터 다시 읽기` 버튼 |
+| 고래 CVD가 며칠 비어 있음 | 해당일 원본 파일 미공개/일시 오류 | 다음 실행에서 재시도 |
+
+---
+
+## 9. data.json 구조
+
+```jsonc
+{
+  "meta": { "generated_at_kst": "...", "price": 59923.1, "price_asof": "2026-11-27", ... },
+  "kpi": [ { "label": "BTC 현재가", "value": "81,363,000원", "tone": "neutral" } ],
+  "indicators": [
+    {
+      "id": 1, "key": "kimchi", "title": "BTC 김치프리미엄",
+      "status": "direct",              // direct | proxy | partial | missing
+      "source": "...", "as_of": "...",
+      "badge": { "label": "...", "value": 1.61, "unit": "%", "hint": "..." },
+      "stats": [ { "label": "...", "value": "..." } ],
+      "chart": { "line": [ { "name": "...", "data": [[epoch_ms, value], ...] } ] },
+      "note": "..."
+    }
+  ],
+  "sources": [ { "name": "...", "url": "...", "role": "...", "status": "사용" } ]
+}
+```
+
+---
+
+## 10. 주의
+
+- 이 대시보드는 **정보 정리 도구**이며 투자 권유가 아닙니다.
+- 지표 정의가 원 사이트와 100% 같지 않을 수 있습니다(4·5·10·12·16·21번). 각 카드의 `note`를 함께 보세요.
+- BGeometrics·Farside 등 원 제공자의 이용약관을 따르며, 개인적 용도로만 사용하세요.
