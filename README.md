@@ -1,6 +1,7 @@
 # BTC 사이클 대시보드
 
-`https://cryptodan.vercel.app` (Crypto Dan · 암호화폐 사이클 분석 Dashboard Beta)의 22개 지표를
+`https://cryptodan.vercel.app` (Crypto Dan · 암호화폐 사이클 분석 Dashboard Beta)의 22개 지표에
+**미국 10년물 국채금리 · 달러인덱스(DXY) · 금(XAU/USD)** 3개 매크로 지표를 더한 25개 지표를
 **무료·공개 API만으로 직접 수집·계산**해 보여주는 개인용 웹 대시보드입니다.
 서버·빌드 없이 `index.html` 하나로 열리고, Vercel·GitHub Pages 같은 정적 호스팅에 그대로 올릴 수 있습니다.
 
@@ -15,7 +16,7 @@
 |---|---|
 | `update_data.py` | 데이터 수집·계산 파이프라인 (표준 라이브러리만 사용, `lxml` 1개만 외부 의존) |
 | `index.html` | 대시보드 본체 (Chart.js CDN, 한국어, 다크/라이트) |
-| `data.json` | 계산 결과 원본 (지표 22개 + KPI + 출처) |
+| `data.json` | 계산 결과 원본 (지표 25개 + KPI + 출처) |
 | `data.js` | 같은 내용을 `window.DASHBOARD_DATA` 로 감싼 파일 — `file://` 로 열어도 차트가 뜨게 함 |
 | `verify.py` | 헤드리스 브라우저로 렌더링·콘솔 에러·차트 픽셀을 확인하고 스크린샷을 저장 |
 | `screenshots/` | 검증 스크린샷 |
@@ -31,7 +32,8 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 # index.html 을 브라우저로 열기 (file:// 가능)
 ```
 
-- 소요 시간: 캐시가 없을 때 약 2~4분(고래 CVD 제외), 캐시가 있으면 30초 안팎
+- 소요 시간: 캐시가 없을 때 약 2~4분(고래 CVD 제외), 캐시가 있으면 30~45초 안팎
+  (미 10년물 금리는 1990~올해 연도별 CSV 37개를 따로 받으므로 첫 실행 때만 30초쯤 더 걸립니다. 과거 연도 파일은 30일 캐시)
 - `--whale-days 400` (기본 365) : 고래 CVD를 며칠치까지 모을지. 하루치 파일을 하나씩 받아 `cache/whale/` 에
   쌓으므로 **처음 한 번만 오래 걸리고**(하루 약 2초), 다음부터는 새 날짜만 받습니다. 현재 400일치가 들어 있습니다.
 - `--skip-heavy` : 고래 CVD 수집을 건너뛰고 나머지만 갱신
@@ -44,15 +46,15 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 
 ## 3. 대시보드 기능
 
-- **상단 KPI 9개**: BTC 현재가·김치프리미엄·공포탐욕·MVRV Z·NUPL·200주선 대비·해시리본·ETF 5거래일·고래 순매수
-- **22개 지표 카드**: 최신 값 배지, 보조 통계, 인터랙티브 차트, 기간 필터(1일·1달·6개월·1년·3년·5년·전체), 로그축 토글
+- **상단 KPI 12개**: BTC 현재가·김치프리미엄·공포탐욕·MVRV Z·NUPL·200주선 대비·해시리본·ETF 5거래일·고래 순매수·미국 10년물·달러인덱스·금(XAU/USD)
+- **25개 지표 카드**: 최신 값 배지, 보조 통계, 인터랙티브 차트, 기간 필터(1일·1달·6개월·1년·3년·5년·전체), 로그축 토글
 - **정확도 배지**: `직접 계산` / `근사·대체` / `부분 수집` / `미연동` — 카드마다 출처와 기준일 표시
 - **다크/라이트 테마** 토글 (설정은 브라우저에 저장)
 - 반응형: 데스크톱 2열, 모바일 1열
 
 ---
 
-## 4. 22개 지표 구현 현황
+## 4. 25개 지표 구현 현황
 
 | # | 지표 | 구현 | 데이터 소스 | 구분 |
 |---|---|---|---|---|
@@ -78,6 +80,9 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | 20 | 현물 ETF 순유입 | 미 전체 ETF 일별 순유입·누적 | Farside Investors 전체 데이터 표 | 직접 |
 | 21 | 고래 현물 CVD($1M~$10M) | 바이낸스 BTCUSDT aggTrades 중 체결금액 100만~1000만 달러의 일별 순매수와 누적 CVD | Binance Data Vision 원본 | **부분 수집**(400일: 2025-10-24~2026-11-27) |
 | 22 | 미국 매크로 | BTC 월말, S&P500, CPI YoY, 기준금리 상단 | Binance / Nasdaq(SPY) / BLS / NY Fed | 직접(일부 대체) |
+| 23 | 미국 10년물 국채금리 | 재무부 일별 국채 수익률 곡선의 10년물 par yield(1990~) | US Treasury 연도별 CSV 원문 | 직접 |
+| 24 | 달러인덱스 (DXY) | ICE U.S. Dollar Index 종가, 일별 3년+주별 15년+분기 1980~ | CNBC Chart API `.DXY` | 직접(해상도 혼합, 카드에 표기) |
+| 25 | 금 (XAU/USD 현물) | 온스당 금 현물가, 일별 3년+주별 15년+분기 1999~ | CNBC Chart API `XAU=` | 직접(해상도 혼합, 카드에 표기) |
 
 ---
 
@@ -88,7 +93,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | 원래 요구 | 이 환경에서의 상태 | 대신 쓴 것 |
 |---|---|---|
 | Binance 현물 REST API (`api.binance.com`) | **HTTP 451(지역 차단)** | OKX 공개 API(김치프리미엄·최근 시세), Binance Data Vision 공개 아카이브(캔들·aggTrades) |
-| FRED (`fred.stlouisfed.org`) | 접속 타임아웃 | CPI → BLS 공개 API, 기준금리 → NY Fed EFFR API, S&P500 → Nasdaq |
+| FRED (`fred.stlouisfed.org`) | 접속 차단(HTTP/2 오류·타임아웃) | CPI → BLS 공개 API, 기준금리 → NY Fed EFFR API, S&P500 → Nasdaq |
 | Yahoo Finance ^GSPC | HTTP 429(과다 요청) | Nasdaq SPY 일별 종가 → **S&P500 지수가 아닌 SPY ETF 가격**(지수의 약 1/10 수준). 카드에 명시 |
 | CoinMetrics Community API | HTTP 403 | BGeometrics 무료 플랜 |
 | CoinGecko | 키 요구(401) | 미사용(가격은 Binance Data Vision/OKX/Kraken 사용) |
@@ -96,6 +101,9 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | "주소(Addresses) in Loss" | 무료 공개 소스 없음 | BGeometrics **손실 UTXO 비율**로 대체(방향 동일, 절대 수준 다름) |
 | New Rainbow / 밸류에이션 밴드 | Crypto Dan 고유 피팅 상수 비공개 | 공개 가격으로 같은 방식(log 회귀 + 잔차 σ 밴드)을 재현 → **값이 일치하지 않음** |
 | 고래 CVD 2021-01-01~ 전체 | 원본 aggTrades가 수년치 수십 GB | **최근 400일**만 수집(캐시 누적). `--whale-days`로 확장 가능 |
+| 달러인덱스 DXY 원지수 | Yahoo(`DX-Y.NYB`) 429 · WSJ 401(DataDome) · Nasdaq 심볼 없음 · Stooq `dx.f` JS 챌린지 | **CNBC 차트 API `.DXY`**(ICE 달러인덱스, 뉴욕 거래소 고시) |
+| 금 현물 XAU/USD | Stooq `xauusd`/`gc.f` JS 챌린지 | **CNBC 차트 API `XAU=`**(Gold / US Dollar Spot). COMEX 선물(`@GC.1`)은 콘탱고 때문에 값이 조금 다름 |
+| CNBC 차트 API 해상도 | 6M=최근 3년 일별, 10Y=주별, ALL=분기로 고정 | 세 구간을 이어 붙임(카드 note에 구간별 일별/주별/분기 명시). 값은 보간·스무딩 없이 원고시치 |
 
 **BGeometrics 무료 플랜 제약**: 시간당 10회, 하루 15회, 최근 4년 데이터만 제공합니다.
 7개 엔드포인트를 한 번에 부르면 시간당 한도를 거의 다 쓰므로, 스크립트는 **캐시를 우선 사용**하고
@@ -143,15 +151,15 @@ CHROME_PATH=/usr/bin/google-chrome python3 verify.py   # Chrome 경로는 자동
 ```
 - 로컬 HTTP 서버로 `index.html`을 띄우고 헤드리스 Chrome으로 열어
 - 콘솔 에러/페이지 예외를 수집하고
-- 캔버스 30개에 실제 픽셀이 그려졌는지 검사한 뒤
+- 캔버스 33개에 실제 픽셀이 그려졌는지 검사한 뒤
 - 스크린샷을 `screenshots/` 에 저장합니다.
 
-**2026-11-28 13:00 KST 실행 결과**
+**2026-11-28 14:10 KST 실행 결과**
 
 ```
-카드 22개 · 캔버스 30개 모두 렌더링 · 콘솔 에러 0
-콘솔 로그 0건 / 에러 0건
-지표 상태: 직접 계산 18 · 근사/대체 3 · 부분 수집 1 · 미연동 0
+카드 25개 · 캔버스 33개 모두 렌더링 · 콘솔 에러 0
+콘솔 로그 29건 / 에러 0건
+지표 상태: 직접 계산 21 · 근사/대체 3 · 부분 수집 1 · 미연동 0
 ```
 
 | 파일 | 내용 |
@@ -166,11 +174,12 @@ CHROME_PATH=/usr/bin/google-chrome python3 verify.py   # Chrome 경로는 자동
 | `screenshots/11_etf.png` / `12_whale.png` | ETF 순유입 · 고래 CVD |
 | `screenshots/13_hashribbons.png` | 해시리본 |
 | `screenshots/14_macro.png` | 미국 매크로 4종 |
+| `screenshots/16_us10y.png` / `17_dxy.png` / `18_gold.png` | 미국 10년물 금리 · 달러인덱스 · 금(XAU/USD) |
 | `screenshots/15_light_top.png` | 라이트 테마 |
 | `screenshots/20_kimchi_1d.png` / `21_halfyear_1d.png` | `1일` 구간(일봉·6개월봉) |
 | `screenshots/24_etf_1d.png` / `25_whale_1d.png` / `26_rsi_1d.png` / `27_val_1d.png` | `1일` 구간(막대·월봉·밴드) |
 
-기간 필터(1일·1달·6개월·1년·3년·5년·전체)를 기간 버튼이 있는 카드 20개 × 7구간 = 140셀 전부 눌러 본 결과 콘솔 에러 0건, 빈 캔버스 0건이었습니다.
+기간 필터(1일·1달·6개월·1년·3년·5년·전체)를 기간 버튼이 있는 카드 23개 × 7구간 = 161셀 전부 눌러 본 결과 콘솔 에러 0건, 빈 캔버스 0건이었습니다.
 `1일`은 일봉 카드에서 최근 2개 포인트, 주봉·월봉 카드는 최소 3개 봉을 보장합니다(예: 6개월봉 카드는 3개 봉).
 보유 데이터가 선택 기간보다 짧은 카드(OKX 2년·BGeometrics 4년·고래 CVD 400일 등)는 `5년`을 눌러도 보유 전체 구간이 표시됩니다.
 

@@ -3,7 +3,7 @@
 """
 BTC 사이클 대시보드 — 데이터 수집·계산 파이프라인
 =================================================
-무료·공개(No-key 우선) 소스에서 실제 데이터를 받아 22개 지표를 계산하고
+무료·공개(No-key 우선) 소스에서 실제 데이터를 받아 25개 지표를 계산하고
 data.json / data.js 를 생성한다. 더미 수치는 절대 만들지 않는다.
 
 사용법
@@ -22,6 +22,8 @@ data.json / data.js 를 생성한다. 더미 수치는 절대 만들지 않는�
 * ETF 순유입     : farside.co.uk/bitcoin-etf-flow-all-data/
 * 고래 CVD       : Binance Data Vision aggTrades(일별) — $1M~$10M 체결만 집계
 * 매크로         : Nasdaq(SPY) / BLS CPI / NY Fed EFFR 공개 API
+* 미 10년물 금리 : US Treasury 일별 국채 수익률 곡선 CSV(연도별, 1990~)
+* 달러인덱스     : CNBC Chart API(.DXY, ICE U.S. Dollar Index) — 일별 3년 + 주별 15년 + 분기 1980~
 """
 
 import argparse
@@ -760,6 +762,131 @@ def fetch_effr():
     return out
 
 
+def fetch_us10y(start_year=1990):
+    """미국 재무부 일별 국채 수익률 곡선(연도별 CSV) → 10년물 par yield(%)
+
+    home.treasury.gov 는 연도 단위 CSV 만 한 번에 받을 수 있어, 과거 연도는
+    (내용이 바뀌지 않으므로) 30일 TTL, 올해 파일은 6시간 TTL 로 캐시합니다.
+    """
+    now_year = dt.datetime.now(dt.timezone.utc).year
+    out = {}
+    got_years = []
+    for year in range(start_year, now_year + 1):
+        url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+               f"daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve"
+               f"&field_tdr_date_value={year}&page&_format=csv")
+        ttl = 6 if year >= now_year else 720
+        try:
+            data, _src = fetch_cached(f"treasury/us10y_{year}.csv", url,
+                                      ttl_hours=ttl, timeout=40)
+        except Exception as e:
+            log(f"  ! treasury {year}: {e}")
+            continue
+        txt = data.decode("utf-8", "ignore")
+        lines = [ln for ln in txt.splitlines() if ln.strip()]
+        if not lines:
+            log(f"  ! treasury {year}: 빈 응답")
+            continue
+        hdr = [h.strip().strip('"') for h in lines[0].split(",")]
+        if "10 Yr" not in hdr:
+            log(f"  ! treasury {year}: '10 Yr' 열 없음 ({hdr[:5]})")
+            continue
+        ci = hdr.index("10 Yr")
+        n0 = len(out)
+        for line in lines[1:]:
+            parts = line.split(",")
+            if len(parts) <= ci:
+                continue
+            ds = parts[0].strip().strip('"')
+            raw = parts[ci].strip().strip('"')
+            if not raw:
+                continue
+            try:
+                t = int(dt.datetime.strptime(ds, "%m/%d/%Y")
+                        .replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+                v = float(raw)
+            except ValueError:
+                continue
+            out[t] = v
+        if len(out) > n0:
+            got_years.append(year)
+        time.sleep(0.2)
+    if got_years:
+        log(f"  treasury 10Y: {len(out):,}거래일 "
+            f"({dt.datetime.fromtimestamp(min(out) / 1000, dt.timezone.utc):%Y-%m-%d} ~ "
+            f"{dt.datetime.fromtimestamp(max(out) / 1000, dt.timezone.utc):%Y-%m-%d})")
+    return [{"t": t, "v": out[t]} for t in sorted(out)]
+
+
+CNBC_CHART = "https://ts-api.cnbc.com/harmony/app/charts/{rng}.json?symbol={sym}&interval=1D"
+
+
+def fetch_cnbc_daily(symbol, tag):
+    """CNBC Chart API 일별 종가 (키 불필요) — 구간별로 해상도가 고정돼 있어 셋을 이어 붙인다.
+
+    CNBC 는 6M=최근 3년 일별, 10Y=주별, ALL=분기 자료를 줍니다. Yahoo(429)·WSJ(401)·
+    Nasdaq(심볼 없음)·Stooq(JS 챌린지)가 모두 막혀 CNBC 차트 API 를 씁니다.
+    """
+    sets = []
+    bounds = {}
+    sym_q = urllib.parse.quote(symbol, safe="")
+    for rng in ("6M", "10Y", "ALL"):
+        try:
+            data, _src = fetch_cached(f"cnbc_{tag}_{rng}.json",
+                                      CNBC_CHART.format(rng=rng, sym=sym_q),
+                                      ttl_hours=6, headers={"Accept": "application/json"}, timeout=40)
+            d = to_json(data)
+            bars = ((d or {}).get("barData") or {}).get("priceBars") or []
+        except Exception as e:
+            log(f"  ! cnbc {tag} {rng}: {e}")
+            continue
+        pts = []
+        prev_sig = None
+        for b in bars:
+            try:
+                ds = str(b["tradeTime"])[:8]
+                t = int(dt.datetime.strptime(ds, "%Y%m%d")
+                        .replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+                sig = (b.get("open"), b.get("high"), b.get("low"), b.get("close"))
+                # 일별 구간에는 주말 자리에 거래소가 끼워넣은 봉(금요일 값·일요일 재개장 봉)이 있다 → 버린다
+                if rng == "6M" and (sig == prev_sig or
+                                    dt.datetime.fromtimestamp(t / 1000, dt.timezone.utc).weekday() >= 5):
+                    continue
+                prev_sig = sig
+                pts.append({"t": t, "c": float(b["close"])})
+            except Exception:
+                continue
+        pts.sort(key=lambda p: p["t"])
+        if not pts:
+            continue
+        bounds[rng] = (ms_to_day(pts[0]["t"]), ms_to_day(pts[-1]["t"]), len(pts))
+        sets.append(pts)
+    if not sets:
+        return {"rows": [], "bounds": {}}
+    # 세밀한 구간(6M) 우선으로 붙이고, 거친 구간은 그 시작일 이전만 남긴다
+    merged = list(sets[0])
+    for pts in sets[1:]:
+        cutoff = merged[0]["t"]
+        merged = [p for p in pts if p["t"] < cutoff] + merged
+    # 같은 날짜 중복 제거(뒤=더 세밀한 쪽 우선)
+    dedup = {}
+    for p in merged:
+        dedup[p["t"]] = p["c"]
+    rows = [{"t": t, "c": dedup[t]} for t in sorted(dedup)]
+    log(f"  CNBC {tag}: {len(rows):,}포인트 ({ms_to_day(rows[0]['t'])} ~ {ms_to_day(rows[-1]['t'])})")
+    return {"rows": rows, "bounds": bounds}
+
+
+def fetch_dxy():
+    """ICE U.S. Dollar Index(DXY) 종가 — CNBC `.DXY`"""
+    return fetch_cnbc_daily(".DXY", "dxy")
+
+
+def fetch_gold():
+    """금 현물 XAU/USD 종가 — CNBC `XAU=` (Gold / US Dollar Spot)"""
+    return fetch_cnbc_daily("XAU=", "gold")
+
+
 def fetch_whale_cvd(days=365):
     """Binance 공개 aggTrades(일별) → $1M~$10M 체결만 집계한 일별 순매수(CVD).
     하루치 파일만 받아 집계 후 cache/whale/ 에 저장(재실행 시 이어받기)."""
@@ -886,6 +1013,10 @@ def build_context(whale_days):
     ctx["sp500"], ctx["sp500_src"] = fetch_sp500()
     ctx["cpi"] = fetch_cpi()
     ctx["effr"] = fetch_effr()
+    log("미국 10년물 금리 / 달러인덱스 수집")
+    ctx["us10y"] = fetch_us10y()
+    ctx["dxy"] = fetch_dxy()
+    ctx["gold"] = fetch_gold()
 
     log("BGeometrics 온체인 지표 수집 (시간당 10회 제한)")
     for key, ep in [("mvrv", "mvrv"), ("mvrvz", "mvrv-zscore"), ("realized", "realized-price"),
@@ -1752,6 +1883,136 @@ def ind_macro(ctx):
     }
 
 
+def _value_days_ago(s, days):
+    """s: [[t, v], ...] 오름차순. days일 전(그 이전 마지막 거래일) 값."""
+    if not s:
+        return None
+    target = s[-1][0] - days * DAY_MS
+    prev = None
+    for p in s:
+        if p[0] <= target:
+            prev = p
+        else:
+            break
+    return prev
+
+
+def ind_us10y(ctx):
+    rows = ctx.get("us10y") or []
+    if not rows:
+        return _missing(23, "us10y", "미국 10년물 국채금리",
+                        "미국 재무부 일별 국채 수익률 곡선의 10년물 수익률(%)",
+                        "US Treasury Daily Treasury Par Yield Curve")
+    s = [[p["t"], r(p["v"], 3)] for p in rows]
+    cur = s[-1]
+    prev = s[-2] if len(s) > 1 else None
+    bp = r((cur[1] - prev[1]) * 100, 1) if prev else None
+    m1 = _value_days_ago(s, 30)
+    y1 = _value_days_ago(s, 365)
+    avg_all = r(sum(p[1] for p in s) / len(s), 2)
+    ymax = max(s, key=lambda p: p[1])
+    stats = [
+        {"label": "전일 대비", "value": (f"{bp:+.1f}bp" if bp is not None else "-"),
+         "sub": ms_to_day(prev[0]) if prev else ""},
+        {"label": "한 달 전", "value": f"{m1[1]:.2f}%" if m1 else "-",
+         "sub": ms_to_day(m1[0]) if m1 else ""},
+        {"label": "1년 전", "value": f"{y1[1]:.2f}%" if y1 else "-",
+         "sub": ms_to_day(y1[0]) if y1 else ""},
+        {"label": "수집기간 최고", "value": f"{ymax[1]:.2f}%", "sub": ms_to_day(ymax[0])},
+    ]
+    return {
+        "id": 23, "key": "us10y", "title": "미국 10년물 국채금리",
+        "desc": "미국 재무부가 매 영업일 고시하는 10년물 국채 수익률(par yield). 위험자산 할인율과 유동성 환경의 기준",
+        "status": "direct",
+        "source": "US Treasury — Daily Treasury Par Yield Curve Rates (home.treasury.gov, 연도별 CSV 원문)",
+        "as_of": ms_to_day(cur[0]),
+        "badge": {"label": "미국 10년물", "value": r(cur[1], 2), "unit": "%",
+                  "hint": (f"전일 대비 {bp:+.1f}bp" if bp is not None else "전일 값 없음")},
+        "stats": stats,
+        "chart": {"unit": "%", "log": False,
+                  "line": [{"name": "미국 10년물", "data": s, "color": "#ffca28"}],
+                  "refs": [{"y": 4.0, "label": "4.0%"}],
+                  "zero": False},
+        "note": "재무부 고시치(par yield)를 그대로 씩니다. 주말·공휴일 고시는 없고, "
+                f"수집 구간은 1990-01-02~{ms_to_day(cur[0])}({len(s):,}영업일)입니다. "
+                "전일 대비(bp)는 직전 영업일과의 차이입니다.",
+    }
+
+
+def _asset_price_ind(cfg, d):
+    """CNBC 일별 종가 시계열을 카드 구조로 변환 (달러인덱스·금 공통)."""
+    rows = (d or {}).get("rows") or []
+    if not rows:
+        return _missing(cfg["id"], cfg["key"], cfg["title"], cfg["desc"], cfg["source"])
+    nd = cfg.get("decimals", 2)
+    s = [[p["t"], r(p["c"], nd)] for p in rows]
+    cur = s[-1]
+    prev = s[-2] if len(s) > 1 else None
+    chg = r(cur[1] - prev[1], nd) if prev else None
+    pct = r((cur[1] / prev[1] - 1) * 100, 2) if prev and prev[1] else None
+    m1 = _value_days_ago(s, 30)
+    y1 = _value_days_ago(s, 365)
+    win = [p for p in s if p[0] >= cur[0] - 365 * DAY_MS]
+    hi = max(win, key=lambda p: p[1]) if win else None
+    lo = min(win, key=lambda p: p[1]) if win else None
+    bounds = (d or {}).get("bounds") or {}
+    gran = []
+    for rng, label in (("6M", "일별"), ("10Y", "주별"), ("ALL", "분기")):
+        if rng in bounds:
+            gran.append(f"{label} {bounds[rng][0]}~{bounds[rng][1]}")
+    vfmt = "{:,." + str(nd) + "f}"
+    chg_s = f"{chg:+,.{nd}f}" if chg is not None else "-"
+    stats = [
+        {"label": "전일 대비",
+         "value": chg_s,
+         "sub": (f"{pct:+.2f}% · {ms_to_day(prev[0])}" if pct is not None else "")},
+        {"label": "한 달 전", "value": vfmt.format(m1[1]) if m1 else "-",
+         "sub": ms_to_day(m1[0]) if m1 else ""},
+        {"label": "1년 전", "value": vfmt.format(y1[1]) if y1 else "-",
+         "sub": ms_to_day(y1[0]) if y1 else ""},
+        {"label": "52주 최고 / 최저",
+         "value": (f"{vfmt.format(hi[1])} / {vfmt.format(lo[1])}" if hi and lo else "-"),
+         "sub": (f"{ms_to_day(hi[0])} / {ms_to_day(lo[0])}" if hi and lo else "")},
+    ]
+    return {
+        "id": cfg["id"], "key": cfg["key"], "title": cfg["title"], "desc": cfg["desc"],
+        "status": "direct", "source": cfg["source"], "as_of": ms_to_day(cur[0]),
+        "badge": {"label": cfg["badge"], "value": r(cur[1], nd), "unit": cfg.get("unit", ""),
+                  "hint": (f"전일 대비 {chg_s} ({pct:+.2f}%)"
+                           if chg is not None else "전일 값 없음")},
+        "stats": stats,
+        "chart": {"unit": cfg.get("unit", ""), "log": False,
+                  "line": [{"name": cfg["badge"], "data": s, "color": cfg["color"]}],
+                  "refs": [], "zero": False},
+        "note": cfg["note"].format(gran=(" / ".join(gran)) or "-"),
+    }
+
+
+def ind_dxy(ctx):
+    return _asset_price_ind({
+        "id": 24, "key": "dxy", "title": "달러인덱스 (DXY)", "badge": "달러인덱스",
+        "desc": "유로·엔·파운드 등 6개 통화 대비 달러 가치(ICE U.S. Dollar Index). 달러 강세는 위험자산에 역풍",
+        "source": "CNBC Chart API — .DXY (ICE U.S. Dollar Index, NYB 거래소 고시)",
+        "color": "#7e57c2", "decimals": 2, "unit": "",
+        "note": "ICE 가 산출하는 달러인덱스(DXY) 현물지수 값입니다(무역가중 달러지수 DTWEXBGS 와는 다릅니다). "
+                "CNBC 차트 API 가 구간별로 해상도를 고정해 주기 때문에 {gran} 구간을 이어 붙였습니다 — "
+                "최근 3년은 일별, 그 이전은 주별, 1980~2011년은 분기입니다. "
+                "값 자체는 원지수 고시치이고, 스무딩·보간은 하지 않았습니다.",
+    }, ctx.get("dxy") or {})
+
+
+def ind_gold(ctx):
+    return _asset_price_ind({
+        "id": 25, "key": "gold", "title": "금 (XAU/USD 현물)", "badge": "금 XAU/USD",
+        "desc": "온스당 금 현물가(달러). 실질금리·달러와 반대로 움직이며 위험·인플레 헤지 수요를 보여줍니다",
+        "source": "CNBC Chart API — XAU= (Gold / US Dollar Spot)",
+        "color": "#ffd54f", "decimals": 2, "unit": "",
+        "note": "ICE·LBMA 계열 금 현물(XAU/USD) 고시치를 쓰며, COMEX 금 선물(@GC.1)과는 콘탱고·롤 때문에 값이 조금 다릅니다. "
+                "CNBC 차트 API 가 구간별로 해상도를 고정해 주기 때문에 {gran} 구간을 이어 붙였습니다 — "
+                "최근 3년은 일별, 그 이전은 주별, 1999-10~2011년은 분기입니다.",
+    }, ctx.get("gold") or {})
+
+
 def build_kpi(inds, ctx_price):
     byk = {i["key"]: i for i in inds}
 
@@ -1767,7 +2028,8 @@ def build_kpi(inds, ctx_price):
                 "tone": "neutral"})
     for key, label in [("kimchi", "김치프리미엄"), ("fng", "공포·탐욕"), ("mvrv_z", "MVRV Z"),
                        ("nupl", "NUPL"), ("ma200_240", "200주선 대비"), ("hashribbons", "해시리본"),
-                       ("etf", "ETF 최근 5거래일"), ("whale", "고래 7일 순매수")]:
+                       ("etf", "ETF 최근 5거래일"), ("whale", "고래 7일 순매수"),
+                       ("us10y", "미국 10년물"), ("dxy", "달러인덱스"), ("gold", "금 XAU/USD")]:
         ind = g(key)
         b = ind.get("badge", {})
         val = b.get("value")
@@ -1781,6 +2043,12 @@ def build_kpi(inds, ctx_price):
                 vs = f"{val:.2f}"
             elif key == "nupl":
                 vs = f"{val:.3f}"
+            elif key == "us10y":
+                vs = f"{val:.2f}%"
+            elif key == "dxy":
+                vs = f"{val:,.2f}"
+            elif key == "gold":
+                vs = f"${val:,.0f}"
             else:
                 vs = f"{val}{unit}"
         else:
@@ -1806,6 +2074,12 @@ SOURCES = [
     {"name": "Yahoo Finance (^GSPC)", "url": "https://query1.finance.yahoo.com/", "role": "S&P500 원지수", "status": "HTTP 429 → Nasdaq SPY 대체"},
     {"name": "BLS API", "url": "https://api.bls.gov/", "role": "미국 CPI", "status": "사용"},
     {"name": "NY Fed Markets API", "url": "https://markets.newyorkfed.org/", "role": "EFFR·기준금리", "status": "사용"},
+    {"name": "US Treasury — Daily Treasury Par Yield Curve", "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve", "role": "미국 10년물 국채금리(연도별 CSV)", "status": "사용"},
+    {"name": "CNBC Chart API (.DXY)", "url": "https://ts-api.cnbc.com/harmony/app/charts/6M.json?symbol=.DXY&interval=1D", "role": "달러인덱스(ICE U.S. Dollar Index)", "status": "사용"},
+    {"name": "CNBC Chart API (XAU=)", "url": "https://ts-api.cnbc.com/harmony/app/charts/6M.json?symbol=XAU%3D&interval=1D", "role": "금 현물 XAU/USD", "status": "사용"},
+    {"name": "Stooq (dx.f)", "url": "https://stooq.com/q/d/l/?s=dx.f&i=d", "role": "달러선물", "status": "JS 챌린지(브라우저 검증) 필요 → 미사용"},
+    {"name": "Yahoo Finance (DX-Y.NYB)", "url": "https://query2.finance.yahoo.com/", "role": "달러인덱스", "status": "HTTP 429 → CNBC 대체"},
+    {"name": "WSJ / Nasdaq (DXY)", "url": "https://www.wsj.com/market-data/quotes/index/DXY", "role": "달러인덱스", "status": "WSJ 401(DataDome) · Nasdaq 심볼 없음 → 미사용"},
     {"name": "FRED", "url": "https://fred.stlouisfed.org/", "role": "거시 지표", "status": "접속 차단(타임아웃) → 대체 소스 사용"},
     {"name": "Binance 현물 REST API", "url": "https://api.binance.com/", "role": "BTCUSDT 시세", "status": "지역차단(HTTP 451) → OKX·Binance Data Vision 대체"},
     {"name": "CoinMetrics Community API", "url": "https://community-api.coinmetrics.io/", "role": "온체인", "status": "HTTP 403 → BGeometrics 대체"},
@@ -1832,7 +2106,8 @@ def main():
     builders = [ind_kimchi, ind_halfyear, ind_monthly_rsi, ind_fng, ind_monthly_bb, ind_cycles,
                 ind_ma25_macd, ind_ma200_240, ind_hashribbons, ind_rainbow, ind_monthly_rsi,
                 ind_valuation_2026, ind_mvrv, ind_mvrv_z, ind_realized, ind_addr_loss,
-                ind_supply_pl, ind_nupl, ind_hodl, ind_etf, ind_whale, ind_macro]
+                ind_supply_pl, ind_nupl, ind_hodl, ind_etf, ind_whale, ind_macro,
+                ind_us10y, ind_dxy, ind_gold]
     inds = []
     for i, fn in enumerate(builders):
         try:
