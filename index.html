@@ -160,8 +160,24 @@ function fmtDate(ms){
   const d=new Date(ms);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}-${String(d.getUTCDate()).padStart(2,"0")}`;
 }
+/* 축 눈금용: 눈금 간격(step)에 맞춰 소수 자리를 정해 좁은 구간에서도 값이 구분되게 */
+function fmtAxisTick(v, step){
+  if(v===null||v===undefined||isNaN(v)) return "-";
+  const a=Math.abs(v);
+  let div=1, suf="";
+  if(a>=1e12){div=1e12;suf="T";}
+  else if(a>=1e9){div=1e9;suf="B";}
+  else if(a>=1e6){div=1e6;suf="M";}
+  else if(a>=1e3){div=1e3;suf="K";}
+  const sv=v/div, sstep=Math.abs(step||0)/div;
+  let d=0;
+  if(sstep>0) d=Math.max(0, Math.min(4, Math.ceil(-Math.log10(sstep))+1));
+  return sv.toFixed(d)+suf;
+}
 function fmtTick(ms, spanDays){
   const d=new Date(ms);
+  const hh=String(d.getUTCHours()).padStart(2,"0");
+  if(spanDays<=2.5) return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${hh}:00`;
   if(spanDays>1100) return String(d.getUTCFullYear());
   if(spanDays>200) return `${String(d.getUTCFullYear()).slice(2)}.${String(d.getUTCMonth()+1).padStart(2,"0")}`;
   return `${d.getUTCMonth()+1}/${d.getUTCDate()}`;
@@ -239,7 +255,10 @@ function baseOptions(ind, spanDays, logScale){
                 callback:(v)=>fmtTick(v,spanDays)}},
       y:{type: logScale?"logarithmic":"linear",position:"left",
          grid:{color:"rgba(120,130,150,.10)"},border:{color:"#2a3242"},
-         ticks:{color:"#6b7686",font:{size:9.5},callback:(v)=>fmtCompact(v),
+         ticks:{color:"#6b7686",font:{size:9.5},callback:function(v){
+             const range=Math.abs((this.max||0)-(this.min||0));
+             return fmtAxisTick(v, range/5);
+           },
                 maxTicksLimit: logScale?5:6}}
     }
   };
@@ -250,10 +269,48 @@ function spanOf(series){
   series.forEach(s=>(s.data||[]).forEach(p=>{if(p[0]<min)min=p[0]; if(p[0]>max)max=p[0];}));
   return (max-min)/86400000;
 }
-function filterByPeriod(datasets, years){
-  if(!years) return datasets;
-  const cutoff = Date.now() - years*365*86400000;
-  return datasets.map(ds=>({...ds, data:(ds.data||[]).filter(p=>p[0]>=cutoff)}));
+
+/* 기간 필터: 1일 · 1달 · 6개월 · 1년 · 3년 · 5년 · 전체 (값은 일 단위, 0=전체) */
+const ONE_DAY = 86400000;
+const PERIODS = [[1,"1일"],[30,"1달"],[180,"6개월"],[365,"1년"],[1095,"3년"],[1825,"5년"],[0,"전체"]];
+
+function lastStamp(series){
+  for(let i=(series||[]).length-1;i>=0;i--){
+    const p=series[i];
+    if(p && typeof p[0]==="number") return p[0];
+  }
+  return null;
+}
+function medianIntervalDays(series){
+  const ts=(series||[]).map(p=>p&&p[0]).filter(v=>typeof v==="number").sort((a,b)=>a-b);
+  if(ts.length<2) return 0;
+  const diffs=[];
+  for(let i=1;i<ts.length;i++){ const d=ts[i]-ts[i-1]; if(d>0) diffs.push(d); }
+  if(!diffs.length) return 0;
+  diffs.sort((a,b)=>a-b);
+  return diffs[Math.floor(diffs.length/2)]/ONE_DAY;
+}
+/* 데이터 주기가 길수록(주봉·월봉 등) 최소 3개 봉을 보장, 일봉 이하는 2개 */
+function minPointsFor(series){
+  return medianIntervalDays(series)>4 ? 3 : 2;
+}
+/* 여러 시리즈를 가장 최근 값 기준 days일 구간으로 자른다.
+   endHint(기준일)를 주면 그 날짜를 끝으로 본다(미래 투영 밴드 때문에 구간이 밀리지 않게).
+   선택 기간보다 데이터 주기가 길어 2개 미만만 남으면 마지막 2~3개 봉을 보장한다. */
+function sliceByPeriod(seriesArr, days, endHint){
+  const list = (seriesArr||[]).map(s=>s||[]);
+  if(!days) return list;
+  let endT = (typeof endHint==="number" && isFinite(endHint)) ? endHint : null;
+  if(endT===null){
+    list.forEach(s=>{ const t=lastStamp(s); if(t!==null && (endT===null||t>endT)) endT=t; });
+  }
+  if(endT===null) return list;
+  const cut = endT - days*ONE_DAY;
+  const outs = list.map(s=>s.filter(p=>p && typeof p[0]==="number" && p[0]>=cut && p[0]<=endT));
+  const best = outs.reduce((m,o)=>Math.max(m,o.length),0);
+  if(best>=2) return outs;
+  /* 점이 너무 적으면(주봉·월봉 차트에 짧은 기간) 마지막 봉 보장 */
+  return list.map(s=>s.filter(p=>p && typeof p[0]==="number" && p[0]<=endT).slice(-minPointsFor(s)));
 }
 
 /* ------------------------------------------------------------------ */
@@ -330,13 +387,15 @@ function makeCard(ind, grpEl){
     card.appendChild(e);
   } else {
     /* ---- 컨트롤 ---- */
-    const spanAll = ind.chart.candles ? (ind.chart.candles[ind.chart.candles.length-1][0]-ind.chart.candles[0][0])/86400000
-                  : spanOf((ind.chart.line||[]).concat(ind.chart.line2||[]));
+    const spanAll = ind.chart.candles ? (ind.chart.candles[ind.chart.candles.length-1][0]-ind.chart.candles[0][0])/ONE_DAY
+                  : spanOf((ind.chart.line||[]).concat(ind.chart.line2||[], ind.chart.bands||[]));
     const ctr = document.createElement("div"); ctr.className="controls";
-    const periods = spanAll>1400?[[1,"1년"],[3,"3년"],[0,"전체"]]:(spanAll>400?[[1,"1년"],[0,"전체"]]:[[0,"전체"]]);
-    ctr.innerHTML = periods.map(([y,l],i)=>`<button class="btn ${(y===(periods.length>1?0:0))?"on":""}" data-period="${y}">${l}</button>`).join("") +
-      (ind.chart.log!==undefined && !ind.chart.candles ? `<button class="btn on" data-log="1">로그축</button>`:"") +
-      (ind.chart.candles?`<button class="btn on" data-log="1">로그축</button>`:"");
+    /* 보유 데이터가 짧은 차트는 '전체'에서, 긴 차트는 기존처럼 1년·3년에서 시작 */
+    const defaultDays = spanAll>1400 ? 1095 : (spanAll>400 ? 365 : 0);
+    const state = {period: defaultDays, log: ind.chart.log||false};
+    const showLog = !!(ind.chart.candles || ind.chart.log!==undefined);
+    ctr.innerHTML = PERIODS.map(([d,l])=>`<button class="btn${d===defaultDays?" on":""}" data-period="${d}">${l}</button>`).join("") +
+      (showLog?`<button class="btn${state.log?" on":""}" data-log="1">로그축</button>`:"");
     card.appendChild(ctr);
 
     const box = document.createElement("div"); box.className="chartbox";
@@ -349,8 +408,6 @@ function makeCard(ind, grpEl){
       box2.appendChild(cv2); card.appendChild(box2);
     }
 
-    const state = {period: periods.length>1? (spanAll>1400?3:1) : 0, log: ind.chart.log||false};
-    const cutoffOf = (y)=> y? Date.now()-y*365*86400000 : 0;
     let local = [];
     const draw = ()=>{
       local.forEach(c=>{try{c.destroy();}catch(e){}});
@@ -359,23 +416,26 @@ function makeCard(ind, grpEl){
 
       /* --- 캔들 차트 --- */
       if(ind.chart.candles){
-        const cut = cutoffOf(state.period);
-        const cds = ind.chart.candles.filter(c=>c[0]>=cut);
-        const span = (cds[cds.length-1][0]-cds[0][0])/86400000;
+        const cds = sliceByPeriod([ind.chart.candles], state.period)[0];
+        const span = cds.length>1 ? (cds[cds.length-1][0]-cds[0][0])/ONE_DAY : 30;
         const opts = baseOptions({chart:{}}, Math.max(span,30), state.log);
-        const gap = cds.length>1 ? (cds[cds.length-1][0]-cds[0][0])/(cds.length-1) : 30*86400000;
+        const gap = cds.length>1 ? (cds[cds.length-1][0]-cds[0][0])/(cds.length-1) : 30*ONE_DAY;
         const pad = gap*0.6;
         opts.scales.x.min = cds[0][0]-pad; opts.scales.x.max = cds[cds.length-1][0]+pad;
         opts.scales.x.ticks.callback = (v)=>{
           const d=new Date(v); const y=String(d.getUTCFullYear()).slice(2);
           return `${y}${d.getUTCMonth()<6?"H1":"H2"}`;
         };
-        const lo = Math.min(...cds.map(c=>c[3])), hi = Math.max(...cds.map(c=>c[2]));
+        const lo = cds.length? Math.min(...cds.map(c=>c[3])) : 1,
+              hi = cds.length? Math.max(...cds.map(c=>c[2])) : 2;
         if(state.log){
-          opts.scales.y.min = 10**Math.floor(Math.log10(lo));
-          opts.scales.y.max = 10**Math.ceil(Math.log10(hi));
+          opts.scales.y.min = lo/1.15;
+          opts.scales.y.max = hi*1.15;
         } else {
-          opts.scales.y.grace = "12%";
+          /* 고가·저가(심지)까지 축 범위에 넣어 잘리지 않게 */
+          const padY = ((hi-lo)*0.08) || (hi*0.05);
+          opts.scales.y.min = Math.max(0, lo-padY);
+          opts.scales.y.max = hi+padY;
         }
         opts.scales.y.ticks.maxTicksLimit = 5;
         opts.plugins.tooltip.callbacks.label = (c)=>{
@@ -385,17 +445,41 @@ function makeCard(ind, grpEl){
         const chart = new Chart(cv, {type:"line", data:{datasets:[{label:"BTC", data:cds.map(c=>[c[0],c[4]]),
           borderColor:"rgba(247,147,26,0)", pointRadius:0}]}, options:opts});
         chart.$candles = cds;
+        chart.draw();   /* 생성 시 첫 draw 전에는 $candles가 없으므로 한 번 다시 그림 */
         local.push(chart); CHARTS.push(chart);
         return;
       }
 
       /* --- 라인 차트 --- */
-      const ds = filterByPeriod((ind.chart.line||[]).map(d=>({...d})), state.period);
+      const lineRaw = ind.chart.line||[];
+      const line2Raw = ind.chart.line2||[];
+      const bandRaw = ind.chart.bands||[];
+      /* 기준일은 실제 값(가격·지표)의 마지막 시점. 밴드가 미래로 투영돼 있어도 구간이 밀리지 않게 */
+      let refEnd = -Infinity;
+      lineRaw.concat(line2Raw).forEach(d=>{ const t=lastStamp(d.data); if(t!==null && t>refEnd) refEnd=t; });
+      const sliced = sliceByPeriod(
+        lineRaw.map(d=>d.data).concat(line2Raw.map(d=>d.data), bandRaw.map(b=>b.data)),
+        state.period, isFinite(refEnd)? refEnd : null);
+      const ds = lineRaw.map((d,i)=>({...d, data:sliced[i]}));
+      const ds2raw = line2Raw.map((d,i)=>({...d, data:sliced[lineRaw.length+i]}));
+      const bandData = bandRaw.map((b,i)=>({...b, data:sliced[lineRaw.length+line2Raw.length+i]}));
       const span = ds.length? spanOf(ds) : 365;
       const opts = baseOptions(ind, span, state.log);
+      /* 1일처럼 아주 짧은 구간은 축 범위를 데이터 끝에 맞춰 빈 눈금이 보이지 않게 */
+      if(span<=3 && ds.length && !ds.some(d=>d.type==="bar")){
+        let t0=Infinity, t1=-Infinity;
+        ds.forEach(d=>(d.data||[]).forEach(p=>{
+          const t=Array.isArray(p)?p[0]:(p&&p.x);
+          if(typeof t==="number"){ if(t<t0)t0=t; if(t>t1)t1=t; }
+        }));
+        if(isFinite(t0) && isFinite(t1) && t1>t0){ opts.scales.x.min=t0; opts.scales.x.max=t1; }
+      }
       if((ind.chart.line||[]).some(d=>d.axis==="y2")){
         opts.scales.y2 = {position:"right", grid:{display:false}, border:{color:"#2a3242"},
-          ticks:{color:"#6b7686", font:{size:9}, callback:(v)=>fmtCompact(v)}};
+          ticks:{color:"#6b7686", font:{size:9}, callback:function(v){
+              const range=Math.abs((this.max||0)-(this.min||0));
+              return fmtAxisTick(v, range/5);
+            }}};
       }
       const toXY = (arr)=> (arr||[]).map(p=>Array.isArray(p)? {x:p[0], y:p[1]} : p);
       const datasets = ds.map(d=>({
@@ -407,6 +491,7 @@ function makeCard(ind, grpEl){
         borderWidth: d.type==="bar" ? 0 : (d.width||1.6), pointRadius:0, tension:.05,
         borderDash: d.dash?[5,4]:undefined, stepped: d.step||false,
         barPercentage: 0.9, categoryPercentage: 0.95,
+        maxBarThickness: 18,
         type: d.type||"line", yAxisID: d.axis||"y",
         fill: false
       }));
@@ -414,13 +499,14 @@ function makeCard(ind, grpEl){
       if(ind.chart.zero){ datasets.forEach(x=>{ if(x.type==="bar"){x.borderWidth=1;} }); }
 
       /* --- 로그 회귀 밴드(뉴 레인보우·밸류에이션) --- */
-      if(ind.chart.bands && ind.chart.bands.length && ds.length){
-        const bandSets = ind.chart.bands.map((b,i)=>({
+      /* 선택 구간에 점이 2개 미만인 밴드는 선을 그릴 수 없으므로 범례에서도 뺀다 */
+      const bandSets = bandData.filter(b=>(b.data||[]).length>1).map((b,i)=>({
           label: b.name, data: b.data,
           borderColor: hexA(CHART_COLORS[(i+2)%CHART_COLORS.length], .85),
           backgroundColor: hexA(CHART_COLORS[(i+2)%CHART_COLORS.length], .10),
           borderWidth: .9, pointRadius:0, fill:"-1", tension:.05
         })).reverse();
+      if(bandSets.length && ds.length){
         const price = {...datasets[0], borderColor:"#ffffff", borderWidth:2.4, fill:false, order:0};
         opts.plugins.legend.display = true;
         opts.plugins.legend.labels.boxWidth = 7;
@@ -434,7 +520,6 @@ function makeCard(ind, grpEl){
 
       /* --- 보조 패널(RSI·MACD) --- */
       if(cv2){
-        const ds2raw = filterByPeriod((ind.chart.line2||[]).map(d=>({...d})), state.period);
         const o2 = baseOptions({chart:{refs:ind.chart.refs2||[]}}, span, false);
         o2.plugins.legend.labels.font={size:9};
         o2.plugins.tooltip.callbacks.title=(items)=>fmtDate(items[0].parsed.x);
@@ -445,6 +530,7 @@ function makeCard(ind, grpEl){
           label:d.name, data:(d.type==="bar"? d.data.map(p=>Array.isArray(p)?{x:p[0],y:p[1]}:p) : d.data), borderColor:d.color,
           backgroundColor: d.type==="bar"? hexA(d.color,.5) : (d.fill?hexA(d.color,.16):d.color),
           borderWidth:1.2, pointRadius:0, tension:.05, fill:false,
+          maxBarThickness: 18,
           type:d.type||"line"
         }));
         const c2=new Chart(cv2, {type:"line", data:{datasets:ds2}, options:o2});
