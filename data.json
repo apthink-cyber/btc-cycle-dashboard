@@ -19,16 +19,34 @@
    "tone": "neutral"
   },
   {
-   "label": "김치프리미엄",
-   "value": "+1.63%",
-   "sub": "은행 환율 기준",
-   "tone": "up"
+   "label": "미국 10년물",
+   "value": "4.94%",
+   "sub": "전일 대비 +9.0bp",
+   "tone": "neutral"
   },
   {
-   "label": "공포·탐욕",
-   "value": "10",
-   "sub": "0~100",
+   "label": "달러인덱스",
+   "value": "104.01",
+   "sub": "전일 대비 +0.34 (+0.33%)",
    "tone": "neutral"
+  },
+  {
+   "label": "금 XAU/USD",
+   "value": "$3,651",
+   "sub": "전일 대비 +83.92 (+2.35%)",
+   "tone": "neutral"
+  },
+  {
+   "label": "ETF 최근 5거래일",
+   "value": "-1,985.10M$",
+   "sub": "순유출",
+   "tone": "down"
+  },
+  {
+   "label": "고래 7일 순매수",
+   "value": "-12.00M$",
+   "sub": "고래 순매도",
+   "tone": "down"
   },
   {
    "label": "MVRV Z",
@@ -55,33 +73,15 @@
    "tone": "neutral"
   },
   {
-   "label": "ETF 최근 5거래일",
-   "value": "-1,985.10M$",
-   "sub": "순유출",
-   "tone": "down"
+   "label": "김치프리미엄",
+   "value": "+1.63%",
+   "sub": "은행 환율 기준",
+   "tone": "up"
   },
   {
-   "label": "고래 7일 순매수",
-   "value": "-12.00M$",
-   "sub": "고래 순매도",
-   "tone": "down"
-  },
-  {
-   "label": "미국 10년물",
-   "value": "4.94%",
-   "sub": "전일 대비 +9.0bp",
-   "tone": "neutral"
-  },
-  {
-   "label": "달러인덱스",
-   "value": "104.01",
-   "sub": "전일 대비 +0.34 (+0.33%)",
-   "tone": "neutral"
-  },
-  {
-   "label": "금 XAU/USD",
-   "value": "$3,651",
-   "sub": "전일 대비 +83.92 (+2.35%)",
+   "label": "공포·탐욕",
+   "value": "10",
+   "sub": "0~100",
    "tone": "neutral"
   }
  ],

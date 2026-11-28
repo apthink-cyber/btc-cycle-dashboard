@@ -2026,10 +2026,11 @@ def build_kpi(inds, ctx_price):
                 "value": (f"${usd:,.0f}" if usd else "-"),
                 "sub": (f"{krw:,.0f}원 · {ctx_price.get('asof','')}" if krw else ctx_price.get("asof", "")),
                 "tone": "neutral"})
-    for key, label in [("kimchi", "김치프리미엄"), ("fng", "공포·탐욕"), ("mvrv_z", "MVRV Z"),
-                       ("nupl", "NUPL"), ("ma200_240", "200주선 대비"), ("hashribbons", "해시리본"),
+    for key, label in [("us10y", "미국 10년물"), ("dxy", "달러인덱스"), ("gold", "금 XAU/USD"),
                        ("etf", "ETF 최근 5거래일"), ("whale", "고래 7일 순매수"),
-                       ("us10y", "미국 10년물"), ("dxy", "달러인덱스"), ("gold", "금 XAU/USD")]:
+                       ("mvrv_z", "MVRV Z"), ("nupl", "NUPL"),
+                       ("ma200_240", "200주선 대비"), ("hashribbons", "해시리본"),
+                       ("kimchi", "김치프리미엄"), ("fng", "공포·탐욕")]:
         ind = g(key)
         b = ind.get("badge", {})
         val = b.get("value")
