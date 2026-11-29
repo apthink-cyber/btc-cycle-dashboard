@@ -8,6 +8,7 @@ verify_live.py
 cors_test.py
 cors_test_result.json
 live_test.py
+check_deploy.py
 
 # OS / 편집기
 .DS_Store
