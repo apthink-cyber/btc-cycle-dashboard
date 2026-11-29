@@ -9,7 +9,10 @@
   "warnings": [
    "고래 현물 CVD ($1M~$10M)"
   ],
-  "elapsed_sec": 69.2
+  "elapsed_sec": 69.2,
+  "fx_usdkrw": 1334.9,
+  "fx_asof": "2026-11-27",
+  "fx_source": "Frankfurter (ECB 기준환율)"
  },
  "kpi": [
   {
