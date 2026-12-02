@@ -1,8 +1,8 @@
 {
  "meta": {
   "title": "BTC 사이클 대시보드",
-  "generated_at": "2026-12-02T04:32:06+00:00",
-  "generated_at_kst": "2026-12-02 13:32 KST",
+  "generated_at": "2026-12-02T04:43:05+00:00",
+  "generated_at_kst": "2026-12-02 13:43 KST",
   "price_asof": "2026-12-01",
   "price": 59696.32,
   "fx_usdkrw": 1327.45,
@@ -12,13 +12,13 @@
   "warnings": [
    "고래 현물 CVD ($1M~$10M)"
   ],
-  "elapsed_sec": 82.0
+  "elapsed_sec": 72.4
  },
  "kpi": [
   {
    "label": "BTC 현재가",
    "value": "$59,696",
-   "sub": "80,779,000원 · 2026-12-01",
+   "sub": "80,774,000원 · 2026-12-01",
    "tone": "neutral"
   },
   {
@@ -77,7 +77,7 @@
   },
   {
    "label": "김치프리미엄",
-   "value": "+1.24%",
+   "value": "+1.23%",
    "sub": "은행 환율 기준",
    "tone": "up"
   },
@@ -96,17 +96,17 @@
    "desc": "업비트 BTC/KRW 가격 ÷ (OKX BTC/USDT × USD/KRW) − 1",
    "status": "direct",
    "source": "Upbit API · OKX API · Frankfurter(ECB) USD/KRW",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "프리미엄",
-    "value": 1.24,
+    "value": 1.23,
     "unit": "%",
     "hint": "은행 환율 기준"
    },
    "stats": [
     {
      "label": "업비트 BTC",
-     "value": "80,779,000원"
+     "value": "80,774,000원"
     },
     {
      "label": "OKX BTC/USDT",
@@ -2378,7 +2378,7 @@
    "desc": "1월~6월 / 7월~12월 반기 캔들. 연속 상승·하락 반기 수를 표시",
    "status": "direct",
    "source": "Binance 일봉(2017-08~) + Kraken 주봉(2013-09~) + blockchain.info 종가(이전)",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "1반기 연속 상승",
     "value": 1.8,
@@ -2645,7 +2645,7 @@
    "desc": "월봉 종가와 월간 RSI(14)",
    "status": "direct",
    "source": "Binance/Kraken 월봉 종가로 직접 계산",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "월간 RSI",
     "value": 42.7,
@@ -17212,7 +17212,7 @@
    "desc": "월봉 종가 기준 볼린저밴드 (기간 20, 승수 2.0σ). 대시보드에서 기간·승수 조절 가능",
    "status": "direct",
    "source": "월봉 종가로 직접 계산",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "상단 대비",
     "value": -51.1,
@@ -20415,7 +20415,7 @@
    "desc": "사이클별 저점→고점 소요일, 고점→다음 저점 소요일, 상승률 (공개된 저점·고점 일자 기준)",
    "status": "direct",
    "source": "사이클 저점·고점 일자(공개 기록) + Binance/Kraken 일별 종가로 가격 산출",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "이번 고점 대비",
     "value": -52.1,
@@ -20520,7 +20520,7 @@
    "desc": "주봉 25주 단순이동평균과 MACD(12,26,9)",
    "status": "direct",
    "source": "Binance/Kraken 주봉으로 직접 계산",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "25주선 대비",
     "value": -15.7,
@@ -37449,7 +37449,7 @@
    "desc": "장기 사이클 바닥 판단에 쓰이는 200주·240주 이동평균과 주봉 RSI",
    "status": "direct",
    "source": "Binance/Kraken 주봉으로 직접 계산",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "200주선 대비",
     "value": -12.3,
@@ -51009,7 +51009,7 @@
    "desc": "해시레이트 30일·60일 이동평균 교차로 채굴자 항복(BUY) 신호 판독",
    "status": "direct",
    "source": "blockchain.info 해시레이트(일별, 최근 5년)",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "현재",
     "value": "조정 국면",
@@ -65161,7 +65161,7 @@
    "desc": "제네시스 이후 경과일 대비 로그 회귀선과 ±표준편차 밴드 (뉴 레인보우 근사)",
    "status": "proxy",
    "source": "자체 계산: log10(가격) ~ log10(경과일) 회귀, 잔차 σ 밴드",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "바닥권",
     "value": -58.6,
@@ -102769,7 +102769,7 @@
    "desc": "월간 RSI를 45·85 기준선과 함께 표시. 기간 필터로 사이클 구간만 볼 수 있습니다",
    "status": "direct",
    "source": "Binance/Kraken 월봉 종가로 직접 계산",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "월간 RSI",
     "value": 42.7,
@@ -104391,7 +104391,7 @@
    "desc": "로그 회귀 기반 밴드를 2026~2027년으로 연장. 현재가가 어느 밴드에 있는지 확인",
    "status": "proxy",
    "source": "자체 계산: 로그 회귀 + σ 밴드 (2026-01~2027-12 투영)",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "적정가 대비",
     "value": -58.6,
@@ -162471,7 +162471,7 @@
    "desc": "BTC 월말 종가, S&P 500, CPI 전년동월비, 연준 기준금리 상단",
    "status": "direct",
    "source": "BTC: Binance / S&P500: nasdaq SPY(ETF) / CPI: BLS / 금리: NY Fed EFFR",
-   "as_of": "2026-12-02 13:32 KST",
+   "as_of": "2026-12-02 13:43 KST",
    "badge": {
     "label": "CPI YoY",
     "value": 3.74,
