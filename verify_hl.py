@@ -148,13 +148,13 @@ with sync_playwright() as p:
         pg.click(f"#card-{key} .controls [data-period='{period}']", timeout=5000)
         pg.wait_for_timeout(260)
         return pg.evaluate(PROBE, key)
-    a = info_of("rainbow", "1095")[0]["info"]
-    b = info_of("rainbow", "30")[0]["info"]
+    a = info_of("rainbow", "3Y")[0]["info"]
+    b = info_of("rainbow", "1M")[0]["info"]
     print("   rainbow 3년:", a and a["high"]["date"], a and a["low"]["date"],
           "| 1달:", b and b["high"]["date"], b and b["low"]["date"])
     check("기간별 최고 지점 상이(3년 vs 1달)", bool(a and b) and a["high"]["date"] != b["high"]["date"])
-    c = info_of("halfyear", "0")[0]["info"]
-    d = info_of("halfyear", "30")[0]["info"]
+    c = info_of("halfyear", "ALL")[0]["info"]
+    d = info_of("halfyear", "1M")[0]["info"]
     print("   halfyear 전체:", c and c["high"]["v"], c and c["high"]["date"],
           "| 1달:", d and d["high"]["v"], d and d["high"]["date"])
 
@@ -179,12 +179,12 @@ with sync_playwright() as p:
     check("실제 시세로 복구", bool(rr) and abs(rr["current"]["v"] - 200000) > 1, str(rr and rr["current"]))
 
     print("\n[5] 스크린샷")
-    for key, period, name in [("halfyear", "30", "60_hl_halfyear"), ("rainbow", "1095", "61_hl_rainbow"),
-                              ("mvrv", "365", "62_hl_mvrv"), ("etf", "180", "63_hl_etf"),
-                              ("whale", "180", "64_hl_whale"), ("macro", None, "65_hl_macro"),
-                              ("kimchi", "30", "66_hl_kimchi"), ("nupl", "365", "67_hl_nupl"),
-                              ("gold", "365", "68_hl_gold"), ("monthly_bb", "1095", "69_hl_bb"),
-                              ("us10y", "1825", "70_hl_us10y")]:
+    for key, period, name in [("halfyear", "1M", "60_hl_halfyear"), ("rainbow", "3Y", "61_hl_rainbow"),
+                              ("mvrv", "1Y", "62_hl_mvrv"), ("etf", "6M", "63_hl_etf"),
+                              ("whale", "6M", "64_hl_whale"), ("macro", None, "65_hl_macro"),
+                              ("kimchi", "1M", "66_hl_kimchi"), ("nupl", "1Y", "67_hl_nupl"),
+                              ("gold", "1Y", "68_hl_gold"), ("monthly_bb", "3Y", "69_hl_bb"),
+                              ("us10y", "5Y", "70_hl_us10y")]:
         if period:
             try:
                 pg.click(f"#card-{key} .controls [data-period='{period}']", timeout=5000)
@@ -198,7 +198,7 @@ with sync_playwright() as p:
 
     # 라이트 테마
     pg.click("#btn-theme"); pg.wait_for_timeout(900)
-    pg.click("#card-rainbow .controls [data-period='1095']", timeout=5000); pg.wait_for_timeout(400)
+    pg.click("#card-rainbow .controls [data-period='3Y']", timeout=5000); pg.wait_for_timeout(400)
     pg.query_selector("#card-rainbow").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
     pg.query_selector("#card-rainbow").screenshot(path=str(OUT / "71_hl_light_rainbow.png"))
     pg.click("#btn-theme"); pg.wait_for_timeout(600)

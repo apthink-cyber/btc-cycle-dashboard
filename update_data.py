@@ -156,6 +156,11 @@ def ms_to_day(ms):
     return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
 
 
+def ms_to_kst(ms):
+    """epoch ms → 'MM-DD HH:MM' (KST)"""
+    return dt.datetime.fromtimestamp(ms / 1000, KST).strftime("%m-%d %H:%M")
+
+
 def month_range(start_ym, end_ym):
     """('2017-08','2026-11') → ['2017-08', ...]"""
     y, m = map(int, start_ym.split("-"))
@@ -282,6 +287,70 @@ def fetch_bitstamp_daily():
             }
         cur = int(arr[-1]["timestamp"]) + 86400
     return [rows[k] for k in sorted(rows)]
+
+
+TF_STEPS = {"1m": 60, "15m": 900, "1h": 3600, "4h": 14400}
+TF_LIMITS = {"1m": 240, "15m": 192, "1h": 220, "4h": 220}
+OKX_BAR = {"1m": "1m", "15m": "15m", "1h": "1H", "4h": "4H"}
+
+
+def fetch_bitstamp_tf(tf, limit=None):
+    """Bitstamp 공개 OHLC API 분·시간봉 — 대표 차트의 1분·15분·1시간·4시간 구간용.
+
+    워밍업까지 넣어 1분 240봉(4시간), 15분 192봉(48시간), 1시간 220봉(9일),
+    4시간 220봉(37일)을 받는다. Bitstamp 는 브라우저 CORS 헤더를 주지 않으므로
+    (그리고 수집 서버 IP 대역을 막는 경우가 있어) 이 값은 data.json 에 싣는
+    첫 화면·오프라인용 시리즈이고, 화면에서는 브라우저에서 받을 수 있는
+    거래소의 같은 주기 봉으로 최신을 맞춘다.
+    """
+    step = TF_STEPS[tf]
+    lim = int(limit or TF_LIMITS[tf])
+    url = f"https://www.bitstamp.net/api/v2/ohlc/btcusd/?step={step}&limit={lim}"
+    data, src = fetch_cached(f"bitstamp/ohlc-{step}-{lim}.json", url, ttl_hours=1, timeout=25)
+    arr = ((to_json(data).get("data") or {}).get("ohlc")) or []
+    rows = []
+    for r in arr:
+        rows.append({"t": int(r["timestamp"]) * 1000,
+                     "o": float(r["open"]), "h": float(r["high"]),
+                     "l": float(r["low"]), "c": float(r["close"]),
+                     "v": float(r.get("volume") or 0)})
+    rows.sort(key=lambda p: p["t"])
+    return rows
+
+
+def fetch_okx_tf(tf, limit=None):
+    """OKX BTC-USDT 분·시간봉(UTC 정렬, 최신 마지막) — Bitstamp 봉 대체용."""
+    lim = int(limit or TF_LIMITS[tf])
+    name = f"okx_{tf}_{lim}.json"
+    url = ("https://www.okx.com/api/v5/market/candles"
+           f"?instId=BTC-USDT&bar={OKX_BAR[tf]}&limit={lim}")
+    data, src = fetch_cached(name, url, ttl_hours=1, timeout=25)
+    j = to_json(data)
+    rows = []
+    for c in (j.get("data") or []):
+        rows.append({"t": int(c[0]), "o": float(c[1]), "h": float(c[2]),
+                     "l": float(c[3]), "c": float(c[4]), "v": float(c[5])})
+    rows.sort(key=lambda p: p["t"])
+    return rows
+
+
+def weekly_from_daily(rows):
+    """일봉 → 주봉(월요일 시작, 그 주 마지막 종가·거래량 합)."""
+    out = {}
+    for p in rows:
+        d = dt.datetime.fromtimestamp(p["t"] / 1000, dt.timezone.utc).date()
+        monday = d - dt.timedelta(days=d.weekday())
+        k = monday.isoformat()
+        cur = out.get(k)
+        if cur is None:
+            out[k] = {"t": day_ms(k), "o": p["o"], "h": p["h"], "l": p["l"],
+                      "c": p["c"], "v": p["v"]}
+        else:
+            cur["h"] = max(cur["h"], p["h"])
+            cur["l"] = min(cur["l"], p["l"])
+            cur["c"] = p["c"]
+            cur["v"] += p["v"]
+    return [out[k] for k in sorted(out)]
 
 
 def fetch_blockchain_price():
@@ -1041,6 +1110,29 @@ def build_context(whale_days):
     except Exception as e:
         log(f"  ! bitstamp: {e}")
         ctx["bitstamp"] = []
+
+    log("Bitstamp / OKX 분·시간봉 수집 (대표 차트 1분·15분·1시간·4시간 구간)")
+    ctx["tf"] = {}
+    for tf in ("1m", "15m", "1h", "4h"):
+        rows_tf, src_tf = [], ""
+        try:
+            rows_tf = fetch_bitstamp_tf(tf)
+            src_tf = "bitstamp"
+        except Exception as e:
+            log(f"  ! bitstamp {tf}: {str(e)[:120]}")
+        if not rows_tf:
+            try:
+                rows_tf = fetch_okx_tf(tf)
+                src_tf = "okx"
+            except Exception as e:
+                log(f"  ! okx {tf}: {str(e)[:120]}")
+                rows_tf, src_tf = [], ""
+        ctx["tf"][tf] = {"rows": rows_tf, "src": src_tf}
+        if rows_tf:
+            log(f"  {tf}: {len(rows_tf)}봉 ({src_tf}) "
+                f"{ms_to_kst(rows_tf[0]['t'])} ~ {ms_to_kst(rows_tf[-1]['t'])} KST")
+        else:
+            log(f"  {tf}: 봉 없음")
 
     log("Upbit / OKX / 환율 수집 (김치프리미엄)")
     ctx["upbit_btc"] = fetch_upbit_daily("KRW-BTC", days=800)
@@ -2080,6 +2172,21 @@ def ind_tv_bitstamp(ctx):
                         "Bitstamp 공개 OHLC API")
     candles = [[p["t"], r(p["o"], 2), r(p["h"], 2), r(p["l"], 2), r(p["c"], 2), r(p["v"], 2)]
                for p in rows]
+    tf_meta = {}
+    candles_tf = {}
+    for tf in ("1m", "15m", "1h", "4h"):
+        info = (ctx.get("tf") or {}).get(tf) or {}
+        rows_tf = info.get("rows") or []
+        candles_tf[tf] = [[p["t"], r(p["o"], 2), r(p["h"], 2), r(p["l"], 2), r(p["c"], 2), r(p["v"], 2)]
+                          for p in rows_tf]
+        src_tf = info.get("src") or ""
+        tf_meta[tf] = {"src": src_tf,
+                       "src_label": {"bitstamp": "Bitstamp BTC/USD", "okx": "OKX BTC/USDT"}.get(src_tf, ""),
+                       "as_of_kst": (ms_to_kst(candles_tf[tf][-1][0]) if candles_tf[tf] else ""),
+                       "step_min": TF_STEPS[tf] // 60}
+    wk_rows = weekly_from_daily(rows)
+    weeklies = [[p["t"], r(p["o"], 2), r(p["h"], 2), r(p["l"], 2), r(p["c"], 2), r(p["v"], 2)]
+                for p in wk_rows]
     closes = [p["c"] for p in rows]
     vols = [p["v"] for p in rows]
 
@@ -2138,19 +2245,26 @@ def ind_tv_bitstamp(ctx):
     ]
     return {
         "id": 26, "key": "tv_bitstamp", "num": "TOP",
-        "title": "BTC 일봉 · Bitstamp BTC/USD",
-        "desc": "TradingView 레이아웃 dW69uYea 재현 — 비트스탬프 BTC/USD 1일봉 + EMA8 + Bull Market Support Band(주봉 20SMA·21EMA) + 거래량 MA20",
+        "title": "BTC · Bitstamp BTC/USD",
+        "desc": "TradingView 레이아웃 dW69uYea 재현 — Bitstamp BTC/USD 캔들(1분·15분·1시간·4시간·1일·주봉) + EMA8 + 주봉 Bull Market Support Band + 거래량 MA20 · 기간 1일~전체",
         "status": "direct",
         "source": "Bitstamp 공개 OHLC API (api/v2/ohlc/btcusd, 일봉 UTC) — TradingView 레이아웃 dW69uYea의 BITSTAMP:BTCUSD 구성 재현",
         "as_of": ms_to_day(last[0]),
         "badge": {"label": "BTC/USD · Bitstamp", "value": last[4], "unit": "",
                   "hint": (f"전일 대비 {chg:+,.2f} ({pct:+.2f}%)" if chg is not None else "전일 값 없음")},
         "stats": stats,
-        "chart": {"type": "tv", "unit": "USD", "log": False, "candles": candles},
+        "chart": {"type": "tv", "unit": "USD", "log": False, "candles": candles,
+                  "candles_tf": candles_tf, "tf_meta": tf_meta,
+                  "weekly": weeklies},
         "note": ("TradingView 레이아웃 dW69uYea 의 화면 구성을 그대로 옮겼습니다 — "
                  f"Bitstamp 1일봉 {len(candles):,}개({ms_to_day(candles[0][0])}~{ms_to_day(last[0])}), "
                  "EMA(8, close), Bull Market Support Band(주봉 20SMA·21EMA, 직전 완료 주 기준), "
-                 "Volume(BTC)+Volume MA(20). 레이아웃에 사용자가 직접 그려 둔 수평선(빨강 $73,794 등)은 "
+                 "Volume(BTC)+Volume MA(20). "
+                 "'1분'(최근 3시간 180봉)·'15분'(최근 24시간 96봉)·'1시간'(최근 7일 168봉)·'4시간'(최근 30일 180봉)은 "
+                 "각 봉 주기의 EMA(8)·Volume MA(20)를 따로 계산해 그리고, 주봉 밴드는 24시간 축을 눌러 늘리지 않도록 뺐습니다. "
+                 "'주봉'은 2011년부터 일봉을 주 단위(월요일 시작)로 묶은 주봉과 주봉 Bull Market Support Band(20W SMA·21W EMA)입니다. "
+                 "화면의 분·시간봉은 열 때와 1분마다 브라우저에서 받을 수 있는 거래소(Kraken·Coinbase·OKX)의 같은 주기 봉으로 최신을 맞춥니다. "
+                 "레이아웃에 사용자가 직접 그려 둔 수평선(빨강 $73,794 등)은 "
                  "지표가 아니라 그림이라 싣지 않았습니다. "
                  "마지막 캔들·현재값은 15초마다 실시간 시세로 갱신됩니다."),
     }
@@ -2205,7 +2319,8 @@ def build_kpi(inds, ctx_price):
 
 
 SOURCES = [
-    {"name": "Bitstamp 공개 OHLC API", "url": "https://www.bitstamp.net/api/v2/ohlc/btcusd/", "role": "BITSTAMP:BTCUSD 일봉 (대표 차트 카드, 2011-08~)", "status": "사용"},
+    {"name": "Bitstamp 공개 OHLC API", "url": "https://www.bitstamp.net/api/v2/ohlc/btcusd/", "role": "BITSTAMP:BTCUSD 일봉(2011-08~)·분/시봉(1분·15분·1시간·4시간, 대표 차트 봉 단위 구간)", "status": "사용"},
+    {"name": "Bitstamp WebSocket (live_trades_btcusd)", "url": "wss://ws.bitstamp.net", "role": "BTC/USD 실시간 체결 스트림 — 대표 차트·현재가의 끊김 없는 실시간 갱신", "status": "사용"},
     {"name": "Binance Data Vision (일봉 klines)", "url": "https://data.binance.vision/", "role": "BTC 가격·캔들·고래 CVD", "status": "사용"},
     {"name": "Kraken 공개 OHLC", "url": "https://api.kraken.com/0/public/OHLC", "role": "2013~2017 주봉 OHLC 보강", "status": "사용"},
     {"name": "blockchain.info Charts API", "url": "https://api.blockchain.info/charts/", "role": "2010~2017 종가, 해시레이트", "status": "사용"},
