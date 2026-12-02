@@ -243,6 +243,47 @@ def fetch_kraken_weekly():
     return out
 
 
+def fetch_bitstamp_daily():
+    """Bitstamp 공개 OHLC API 일봉(2011-08~).
+
+    TradingView 레이아웃 dW69uYea의 BITSTAMP:BTCUSD 1일봉과 같은 거래소 시세를
+    쓰기 위한 수집기. 1회 요청당 1000봉이라 start/end를 옮겨 가며 나눠 받는다.
+    """
+    now = int(time.time())
+    cur = 1313740800          # 2011-08-20 (Bitstamp BTC/USD 첫 봉 부근)
+    end = now + 86400
+    rows = {}
+    pages = 0
+    while cur < end and pages < 20:
+        pages += 1
+        url = ("https://www.bitstamp.net/api/v2/ohlc/btcusd/"
+               f"?step=86400&limit=1000&start={cur}&end={cur + 1000 * 86400}")
+        # 최근 구간은 6시간, 과거 확정 구간은 일주일 캐시
+        ttl = 6 if cur + 1000 * 86400 > now else 24 * 7
+        try:
+            data, src = fetch_cached(f"bitstamp/ohlc-{cur}.json", url, ttl_hours=ttl, timeout=30)
+        except Exception as e:
+            log(f"  ! bitstamp ohlc {ms_to_day(cur * 1000)} 실패: {e}")
+            cur += 1000 * 86400
+            continue
+        try:
+            arr = ((to_json(data).get("data") or {}).get("ohlc")) or []
+        except Exception:
+            arr = []
+        if not arr:
+            cur += 1000 * 86400
+            continue
+        for r in arr:
+            rows[int(r["timestamp"])] = {
+                "t": int(r["timestamp"]) * 1000,
+                "o": float(r["open"]), "h": float(r["high"]),
+                "l": float(r["low"]), "c": float(r["close"]),
+                "v": float(r["volume"]),
+            }
+        cur = int(arr[-1]["timestamp"]) + 86400
+    return [rows[k] for k in sorted(rows)]
+
+
 def fetch_blockchain_price():
     """blockchain.info 시장가격(일별, 2010~) — 2017년 이전 종가 보강."""
     data, src = fetch_cached(
@@ -990,6 +1031,16 @@ def build_context(whale_days):
             close[d] = p["c"]
     ctx["close_daily"] = dict(sorted(close.items()))
     ctx["binance_daily"] = binance_daily
+
+    log("Bitstamp 일봉 수집 (TradingView BITSTAMP:BTCUSD 재현)")
+    try:
+        ctx["bitstamp"] = fetch_bitstamp_daily()
+        bs = ctx["bitstamp"]
+        log(f"  bitstamp 일봉 {len(bs)}일 ({ms_to_day(bs[0]['t']) if bs else '-'} ~ "
+            f"{ms_to_day(bs[-1]['t']) if bs else '-'})")
+    except Exception as e:
+        log(f"  ! bitstamp: {e}")
+        ctx["bitstamp"] = []
 
     log("Upbit / OKX / 환율 수집 (김치프리미엄)")
     ctx["upbit_btc"] = fetch_upbit_daily("KRW-BTC", days=800)
@@ -2013,6 +2064,98 @@ def ind_gold(ctx):
     }, ctx.get("gold") or {})
 
 
+def ind_tv_bitstamp(ctx):
+    """TradingView 레이아웃 dW69uYea(BITSTAMP:BTCUSD 1일봉) 재현용 카드.
+
+    지표는 화면에서 직접 확인한 세 가지다.
+      · EMA(8, close)                — 일봉 종가 지수이동평균
+      · Bull Market Support Band · W — 주봉 20SMA·21EMA(직전 완료 주 기준) 밴드
+      · Volume(BTC) + Volume MA(20)  — 거래량과 20일 평균
+    밴드를 만들 때 이번 주(미완성) 봉을 빼야 TradingView 표시값과 같아진다.
+    """
+    rows = ctx.get("bitstamp") or []
+    if len(rows) < 40:
+        return _missing(26, "tv_bitstamp", "BTC 일봉 (Bitstamp BTCUSD)",
+                        "비트스탬프 BTC/USD일봉·EMA8·주봉 Bull Market Support Band·거래량",
+                        "Bitstamp 공개 OHLC API")
+    candles = [[p["t"], r(p["o"], 2), r(p["h"], 2), r(p["l"], 2), r(p["c"], 2), r(p["v"], 2)]
+               for p in rows]
+    closes = [p["c"] for p in rows]
+    vols = [p["v"] for p in rows]
+
+    e8 = ema(closes, 8)
+    vma = sma(vols, 20)
+
+    # 주봉 종가(월요일 시작, 그 주 마지막 종가) → 직전 완료 주까지만 밴드에 사용
+    weeks = {}
+    for p in rows:
+        d = dt.datetime.fromtimestamp(p["t"] / 1000, dt.timezone.utc).date()
+        monday = d - dt.timedelta(days=d.weekday())
+        weeks[monday.isoformat()] = p["c"]
+    wkeys = sorted(weeks)
+    wc = [weeks[k] for k in wkeys]
+    this_week = (dt.datetime.fromtimestamp(rows[-1]["t"] / 1000, dt.timezone.utc).date()
+                 - dt.timedelta(days=dt.datetime.fromtimestamp(rows[-1]["t"] / 1000,
+                                                               dt.timezone.utc).weekday())).isoformat()
+    if wkeys and wkeys[-1] == this_week:
+        wc_done = wc[:-1]
+    else:
+        wc_done = wc
+    w_sma20 = sma(wc_done, 20)
+    w_ema21 = ema(wc_done, 21)
+    band_hi = w_sma20[-1] if w_sma20 else None
+    band_lo = w_ema21[-1] if w_ema21 else None
+
+    last = candles[-1]
+    prev = candles[-2] if len(candles) > 1 else None
+    chg = r(last[4] - prev[4], 2) if prev else None
+    pct = r((last[4] / prev[4] - 1) * 100, 2) if prev and prev[4] else None
+    e8_last = e8[-1]
+    pos = None
+    if band_hi and band_lo:
+        if last[4] > band_hi:
+            pos = "밴드 위"
+        elif last[4] < band_lo:
+            pos = "밴드 아래"
+        else:
+            pos = "밴드 안"
+
+    def money(v):
+        return f"${v:,.0f}" if v is not None else "-"
+
+    stats = [
+        {"label": "시가 / 종가", "value": f"{money(last[1])} → {money(last[4])}",
+         "sub": ms_to_day(last[0])},
+        {"label": "당일 고가 / 저가", "value": f"{money(last[2])} / {money(last[3])}",
+         "sub": "UTC 일봉"},
+        {"label": "EMA 8", "value": money(e8_last),
+         "sub": (f"현재가 대비 {(last[4] / e8_last - 1) * 100:+.2f}%" if e8_last else "")},
+        {"label": "BMSB 상단 / 하단",
+         "value": (f"{money(band_hi)} / {money(band_lo)}" if band_hi and band_lo else "-"),
+         "sub": (f"주봉 20SMA / 21EMA · 현재 {pos}" if pos else "주봉 20SMA / 21EMA")},
+        {"label": "거래량 (BTC)", "value": f"{last[5]:,.0f}",
+         "sub": (f"20일 평균 {vma[-1]:,.0f}" if vma and vma[-1] else "")},
+    ]
+    return {
+        "id": 26, "key": "tv_bitstamp", "num": "TOP",
+        "title": "BTC 일봉 · Bitstamp BTC/USD",
+        "desc": "TradingView 레이아웃 dW69uYea 재현 — 비트스탬프 BTC/USD 1일봉 + EMA8 + Bull Market Support Band(주봉 20SMA·21EMA) + 거래량 MA20",
+        "status": "direct",
+        "source": "Bitstamp 공개 OHLC API (api/v2/ohlc/btcusd, 일봉 UTC) — TradingView 레이아웃 dW69uYea의 BITSTAMP:BTCUSD 구성 재현",
+        "as_of": ms_to_day(last[0]),
+        "badge": {"label": "BTC/USD · Bitstamp", "value": last[4], "unit": "",
+                  "hint": (f"전일 대비 {chg:+,.2f} ({pct:+.2f}%)" if chg is not None else "전일 값 없음")},
+        "stats": stats,
+        "chart": {"type": "tv", "unit": "USD", "log": False, "candles": candles},
+        "note": ("TradingView 레이아웃 dW69uYea 의 화면 구성을 그대로 옮겼습니다 — "
+                 f"Bitstamp 1일봉 {len(candles):,}개({ms_to_day(candles[0][0])}~{ms_to_day(last[0])}), "
+                 "EMA(8, close), Bull Market Support Band(주봉 20SMA·21EMA, 직전 완료 주 기준), "
+                 "Volume(BTC)+Volume MA(20). 레이아웃에 사용자가 직접 그려 둔 수평선(빨강 $73,794 등)은 "
+                 "지표가 아니라 그림이라 싣지 않았습니다. "
+                 "마지막 캔들·현재값은 15초마다 실시간 시세로 갱신됩니다."),
+    }
+
+
 def build_kpi(inds, ctx_price):
     byk = {i["key"]: i for i in inds}
 
@@ -2062,6 +2205,7 @@ def build_kpi(inds, ctx_price):
 
 
 SOURCES = [
+    {"name": "Bitstamp 공개 OHLC API", "url": "https://www.bitstamp.net/api/v2/ohlc/btcusd/", "role": "BITSTAMP:BTCUSD 일봉 (대표 차트 카드, 2011-08~)", "status": "사용"},
     {"name": "Binance Data Vision (일봉 klines)", "url": "https://data.binance.vision/", "role": "BTC 가격·캔들·고래 CVD", "status": "사용"},
     {"name": "Kraken 공개 OHLC", "url": "https://api.kraken.com/0/public/OHLC", "role": "2013~2017 주봉 OHLC 보강", "status": "사용"},
     {"name": "blockchain.info Charts API", "url": "https://api.blockchain.info/charts/", "role": "2010~2017 종가, 해시레이트", "status": "사용"},
@@ -2110,7 +2254,7 @@ def main():
                 ind_ma25_macd, ind_ma200_240, ind_hashribbons, ind_rainbow, ind_monthly_rsi,
                 ind_valuation_2026, ind_mvrv, ind_mvrv_z, ind_realized, ind_addr_loss,
                 ind_supply_pl, ind_nupl, ind_hodl, ind_etf, ind_whale, ind_macro,
-                ind_us10y, ind_dxy, ind_gold]
+                ind_us10y, ind_dxy, ind_gold, ind_tv_bitstamp]
     inds = []
     for i, fn in enumerate(builders):
         try:

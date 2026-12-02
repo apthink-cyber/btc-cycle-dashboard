@@ -3,7 +3,7 @@
 """최고·최저 대비 캘아웃(hlCallout) 검증 — 헤드리스 Chrome
 
 확인 항목
- 1) 25개 카드·33개 캔버스 모두 chart.$hl 설정 + chart.$hlInfo 계산 완료
+ 1) 26개 카드·35개 캔버스 모두 chart.$hl 설정 + chart.$hlInfo 계산 완료
  2) 23개 기간 버튼 카드 × 7구간에서 콘솔 에러 0 · NaN/Infinity/undefined 0
  3) 라벨이 chartArea 안에 들어가고 고점/저점 라벨이 서로 겹치지 않는지
  4) 기간을 바꾸면 최고·최저 지점이 실제로 바뀌는지
@@ -112,7 +112,7 @@ with sync_playwright() as p:
         prices: {btc: window.BTCDASH_LIVE.state && window.BTCDASH_LIVE.state.usd}
     })""")
     print("   ", base)
-    check("카드 25개", base["cards"] == 25, str(base["cards"]))
+    check("카드 26개", base["cards"] == 26, str(base["cards"]))
     check("모든 캔버스에 $hl 설정", base["withHl"] == base["canvases"], f"{base['withHl']}/{base['canvases']}")
     check("모든 캔버스에 $hlInfo 계산", base["withInfo"] == base["canvases"], f"{base['withInfo']}/{base['canvases']}")
 

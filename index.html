@@ -70,6 +70,9 @@ h1{font-size:20px;margin:0;letter-spacing:-.3px}
 .stats span{display:block;font-size:10.5px;color:var(--dim)}
 .chartbox{position:relative;height:250px;margin-top:4px}
 .chartbox.small{height:135px;margin-top:2px}
+.chartbox.tv{height:330px;margin-top:2px}
+.chartbox.tvvol{height:104px;margin-top:0}
+@media(max-width:760px){.chartbox.tv{height:250px}.chartbox.tvvol{height:84px}}
 .chartbox canvas{width:100%!important}
 .controls{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap;align-items:center}
 .controls .btn{padding:4px 9px;font-size:11.5px;border-radius:7px}
@@ -160,13 +163,14 @@ const STATUS_LABEL = {direct:"직접 계산", proxy:"근사·대체", partial:"�
    카드 번호(#1~#25)는 지표 ID 그대로 두고, 화면 순서만 바꾼다.
    짝수 칸이 안 맞는 섹션은 WIDE 카드로 한 줄을 채워 행이 비지 않게 한다. */
 const GROUPS = [
+  {id:"hero", title:"대표 차트 · TradingView BITSTAMP:BTCUSD (1일봉)", ids:[26]},
   {id:"macro", title:"1순위 · 매크로 · 선행 유동성", ids:[23,24,25,22], grid:"g3"},
   {id:"flow_onchain", title:"2순위 · 실시간 수급 · 바닥 확인 온체인", ids:[20,15,13,14,18,17,16,21]},
   {id:"trend", title:"3순위 · 추세 · 채굴자 · 심리", ids:[8,9,4,1,7]},
   {id:"cycle", title:"4순위 · 장기 사이클 배경", ids:[11,3,5,2,6,19,10,12]}
 ];
 /* 전체폭으로 두는 카드 (표·밴드·보조 패널이 넓어야 읽히는 것) */
-const WIDE = new Set(["macro","cycles","ma25_macd","valuations"]);
+const WIDE = new Set(["tv_bitstamp","macro","cycles","ma25_macd","valuations"]);
 let DATA = null;
 const CHART_COLORS = ["#5c6bc0","#7e57c2","#ab47bc","#ec407a","#ef5350","#ffa726","#ffca28","#9ccc65","#26a69a","#29b6f6"];
 
@@ -287,6 +291,7 @@ function hlLivePoint(cfg){
   return null;
 }
 function hlValFmt(v){
+  if(v===0) return "0";
   const a=Math.abs(v);
   if(a>=1e6) return fmtCompact(v);
   if(a>=1000) return fmtNum(v,0);
@@ -544,6 +549,97 @@ function destroyCharts(prefix){
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 대표 카드: TradingView 레이아웃 재현                                  */
+/*   BITSTAMP:BTCUSD 1일봉 + EMA(8) + Bull Market Support Band(주봉)     */
+/*   + Volume(BTC)·Volume MA(20) — hlCallout·7기간·15초 LIVE 공통 적용     */
+/* ------------------------------------------------------------------ */
+const TV_CARDS = [];
+function tvWeekStart(ms){
+  const d=new Date(ms);
+  const dow=(d.getUTCDay()+6)%7;            /* 월요일=0 */
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()-dow);
+}
+function tvEma(vals,n){
+  const out=new Array(vals.length).fill(null), k=2/(n+1);
+  let prev=null;
+  for(let i=0;i<vals.length;i++){
+    if(prev===null){
+      if(i>=n-1){ let s=0; for(let j=i-n+1;j<=i;j++) s+=vals[j]; prev=s/n; out[i]=prev; }
+    } else { prev=vals[i]*k+prev*(1-k); out[i]=prev; }
+  }
+  return out;
+}
+function tvSma(vals,n){
+  const out=new Array(vals.length).fill(null);
+  let s=0;
+  for(let i=0;i<vals.length;i++){
+    s+=vals[i]; if(i>=n) s-=vals[i-n];
+    if(i>=n-1) out[i]=s/n;
+  }
+  return out;
+}
+/* 일봉 → 주봉(월요일 시작) 종가 → 직전 완료 주 기준 20SMA·21EMA.
+   TradingView 는 일봉 차트에 주봉 지표를 '확정된 지난 주' 값으로 그리므로,
+   이번 주(미완성) 봉을 빼야 표시값(예: 73,551 / 72,913)과 같아진다. */
+function tvBmsb(candles){
+  const upper=new Array(candles.length).fill(null);
+  const lower=new Array(candles.length).fill(null);
+  if(!candles.length) return {upper, lower};
+  const wmap=new Map();
+  candles.forEach(c=>wmap.set(tvWeekStart(c[0]), c[4]));
+  const wk=[...wmap.keys()].sort((a,b)=>a-b);
+  const wc=wk.map(k=>wmap.get(k));
+  const curWeek=tvWeekStart(candles[candles.length-1][0]);
+  const done=(wk.length && wk[wk.length-1]===curWeek) ? wk.length-1 : wk.length;
+  const s20=tvSma(wc.slice(0,done),20), e21=tvEma(wc.slice(0,done),21);
+  let j=-1;
+  for(let i=0;i<candles.length;i++){
+    const w=tvWeekStart(candles[i][0]);
+    while(j+1<done && wk[j+1]<w) j++;
+    if(j>=0){ upper[i]=s20[j]; lower[i]=e21[j]; }
+  }
+  return {upper, lower};
+}
+function wirePeriods(ctr, state, redraw){
+  ctr.querySelectorAll("[data-period]").forEach(btn=>{
+    btn.onclick=()=>{
+      ctr.querySelectorAll("[data-period]").forEach(b=>b.classList.remove("on"));
+      btn.classList.add("on"); state.period=Number(btn.dataset.period); redraw();
+    };
+  });
+  ctr.querySelectorAll("[data-log]").forEach(btn=>{
+    btn.onclick=()=>{ btn.classList.toggle("on"); state.log=btn.classList.contains("on"); redraw(); };
+  });
+  const def=ctr.querySelector(`[data-period="${state.period}"]`);
+  if(def){ ctr.querySelectorAll("[data-period]").forEach(b=>b.classList.remove("on")); def.classList.add("on"); }
+}
+/* 15초 실시간: 마지막 봉 종가·고저, EMA8, 카드 배지·통계를 함께 갱신 */
+function tvApplyLive(key, cur, usd){
+  const c=cur && cur.chart;
+  if(!c || !isFinite(usd) || !c.$candles || !c.$candles.length) return;
+  const last=c.$candles[c.$candles.length-1];
+  if(!last || last[0] < Date.now()-2*ONE_DAY) return;   /* 오래된 봉은 건드리지 않는다 */
+  last[4]=usd; last[2]=Math.max(last[2],usd); last[3]=Math.min(last[3],usd);
+  const closeDs=c.data.datasets[3];
+  if(closeDs && closeDs.data.length) closeDs.data[closeDs.data.length-1][1]=usd;
+  let emaLive=null;
+  const emaDs=c.data.datasets[0];
+  if(emaDs && emaDs.data.length && cur.emaPrev!=null){
+    emaLive=usd*(2/9)+cur.emaPrev*(7/9);
+    emaDs.data[emaDs.data.length-1][1]=emaLive;
+  }
+  setStat(key, 0, `$${fmtNum(last[1],0)} → $${fmtNum(usd,0)}`, fmtDate(last[0]));
+  setStat(key, 1, `$${fmtNum(last[2],0)} / $${fmtNum(last[3],0)}`, "UTC 일봉 · 실시간");
+  if(emaLive!=null)
+    setStat(key, 2, `$${fmtNum(emaLive,0)}`, `현재가 대비 ${((usd/emaLive-1)*100).toFixed(2)}%`);
+  const pc=cur.prevClose;
+  setBadge(key, usd, "", pc ? `전일 대비 ${usd-pc>=0?"+":""}${fmtNum(usd-pc,2)} (${((usd/pc-1)*100).toFixed(2)}%)` : null, null, 0);
+}
+function tvLiveUpdate(usd){
+  TV_CARDS.forEach(t=>{ try{ t.apply(usd); }catch(e){} });
+}
+
 function makeCard(ind, grpEl){
   const card = document.createElement("div");
   card.className = "card" + (WIDE.has(ind.key)?" wide":"" );
@@ -556,7 +652,7 @@ function makeCard(ind, grpEl){
   head.className="chead";
   head.innerHTML = `
     <div>
-      <div class="ctitle"><span class="num">#${ind.id}</span>${ind.title}
+      <div class="ctitle"><span class="num">${ind.num||("#"+ind.id)}</span>${ind.title}
         <span class="statuspill s-${st}" title="정확도 구분">${STATUS_LABEL[st]||st}</span><span class="lv" id="lv-${ind.key}" style="display:none">LIVE</span></div>
       <div class="cdesc">${ind.desc||""}</div>
     </div>
@@ -604,6 +700,135 @@ function makeCard(ind, grpEl){
       ch.draw();
       CHARTS.push(ch);
     });
+  } else if(ind.chart && ind.chart.type==="tv"){
+    /* ---- TradingView 대표 차트: 캔들 + EMA8 + 주봉 BMSB + 거래량 패널 ---- */
+    const raw = ind.chart.candles || [];
+    const e8All = tvEma(raw.map(c=>c[4]), 8);
+    const vmaAll = tvSma(raw.map(c=>c[5]), 20);
+    const bandAll = tvBmsb(raw);
+    const lastT = raw.length ? raw[raw.length-1][0] : Date.now();
+    const state = {period: 365, log: !!ind.chart.log};
+    const cur = {chart:null, volChart:null, emaPrev:null, prevClose:null};
+
+    const ctr = document.createElement("div"); ctr.className="controls";
+    ctr.innerHTML = PERIODS.map(([d,l])=>`<button class="btn${d===state.period?" on":""}" data-period="${d}">${l}</button>`).join("") +
+      `<button class="btn${state.log?" on":""}" data-log="1">로그축</button>`;
+    card.appendChild(ctr);
+
+    const box = document.createElement("div"); box.className="chartbox tv";
+    const cv = document.createElement("canvas"); cv.id="cv-"+ind.key; box.appendChild(cv); card.appendChild(box);
+    const box2 = document.createElement("div"); box2.className="chartbox tvvol";
+    const cv2 = document.createElement("canvas"); cv2.id="cv2-"+ind.key; box2.appendChild(cv2); card.appendChild(box2);
+
+    const dropCharts = ()=>{
+      [cur.chart, cur.volChart].forEach(c=>{
+        if(!c) return;
+        const i=CHARTS.indexOf(c); if(i>=0) CHARTS.splice(i,1);
+        try{ c.destroy(); }catch(e){}
+      });
+      cur.chart=null; cur.volChart=null;
+    };
+
+    const draw = ()=>{
+      dropCharts();
+      let start = 0;
+      if(state.period){
+        const cut = lastT - state.period*ONE_DAY;
+        start = raw.findIndex(c=>c[0]>=cut);
+        if(start<0) start = 0;
+      }
+      if(raw.length-start < 2) start = Math.max(0, raw.length-2);
+      const idx=[]; for(let i=start;i<raw.length;i++) idx.push(i);
+      const candles = idx.map(i=>raw[i].slice());
+      const emaPts=[], upPts=[], loPts=[], closePts=[], volPts=[], vmaPts=[];
+      idx.forEach(i=>{
+        const c=raw[i], t=c[0];
+        if(e8All[i]!=null) emaPts.push([t, +e8All[i].toFixed(2)]);
+        if(bandAll.upper[i]!=null) upPts.push([t, +bandAll.upper[i].toFixed(2)]);
+        if(bandAll.lower[i]!=null) loPts.push([t, +bandAll.lower[i].toFixed(2)]);
+        closePts.push([t, c[4]]);
+        volPts.push({x:t, y:c[5], up:c[4]>=c[1]});
+        if(vmaAll[i]!=null) vmaPts.push([t, +vmaAll[i].toFixed(2)]);
+      });
+      const span = candles.length>1 ? (candles[candles.length-1][0]-candles[0][0])/ONE_DAY : 30;
+      const gap = candles.length>1 ? (candles[candles.length-1][0]-candles[0][0])/(candles.length-1) : ONE_DAY;
+      const pad = gap*0.6;
+      const xmin = candles[0][0]-pad, xmax = candles[candles.length-1][0]+pad;
+      let lo=Infinity, hi=-Infinity;
+      candles.forEach(c=>{ if(c[3]<lo) lo=c[3]; if(c[2]>hi) hi=c[2]; });
+      /* 짧은 구간(1일·1달)에서는 주봉 밴드가 축 범위를 독점해 캔들이 납작해지므로
+         축 범위에서만 빼고, 긴 구간에서는 TradingView처럼 밴드까지 포함해 맞춘다 */
+      if(span>45) upPts.concat(loPts).forEach(p=>{ if(p[1]<lo) lo=p[1]; if(p[1]>hi) hi=p[1]; });
+      if(!isFinite(lo) || !isFinite(hi)){ lo=1; hi=2; }
+
+      const opts = baseOptions({chart:{}}, Math.max(span,30), state.log);
+      opts.plugins.legend.display = false;
+      opts.scales.x.min=xmin; opts.scales.x.max=xmax;
+      opts.scales.y.position="right";
+      if(state.log){ opts.scales.y.min=lo/1.2; opts.scales.y.max=hi*1.2; }
+      else { const py=(hi-lo)*0.08 || hi*0.05; opts.scales.y.min=Math.max(0, lo-py); opts.scales.y.max=hi+py; }
+      opts.scales.y.ticks.maxTicksLimit = state.log ? 5 : 6;
+      if(span<=45){
+        /* 일봉 차트의 짧은 구간: 분수 눈금이 같은 날짜 라벨을 반복하지 않게 중복만 숨간다 */
+        let lastLab="";
+        opts.scales.x.ticks.callback = (v)=>{
+          const d=new Date(Math.round(v/ONE_DAY)*ONE_DAY);
+          const lab=`${d.getUTCMonth()+1}/${d.getUTCDate()}`;
+          if(lab===lastLab) return "";
+          lastLab=lab; return lab;
+        };
+      }
+      opts.plugins.tooltip.callbacks.label = (c)=>{
+        if(c.datasetIndex===3){
+          const cd = candles[c.dataIndex];
+          if(!cd) return "";
+          return `시 ${fmtCompact(cd[1])} · 고 ${fmtCompact(cd[2])} · 저 ${fmtCompact(cd[3])} · 종 ${fmtCompact(cd[4])} · Vol ${fmtCompact(cd[5])} BTC`;
+        }
+        return `${c.dataset.label}: ${fmtCompact(c.parsed.y)}`;
+      };
+      const datasets = [
+        {label:"EMA 8", data:emaPts, borderColor:"#2962ff", backgroundColor:"#2962ff",
+         borderWidth:1.8, pointRadius:0, tension:0},
+        {label:"BMSB 상단 (주봉 20SMA)", data:upPts, borderColor:"#f0883e",
+         backgroundColor:"rgba(240,136,62,.13)", borderWidth:1.2, pointRadius:0, tension:0, fill:false},
+        {label:"BMSB 하단 (주봉 21EMA)", data:loPts, borderColor:"#3fb950",
+         backgroundColor:"rgba(255,193,7,.12)", borderWidth:1.2, pointRadius:0, tension:0, fill:"-1", order:5},
+        {label:"BTC", data:closePts, borderColor:"rgba(0,0,0,0)", backgroundColor:"rgba(0,0,0,0)",
+         borderWidth:0, pointRadius:0}
+      ];
+      const chart = new Chart(cv, {type:"line", data:{datasets}, options:opts});
+      chart.$candles = candles;
+      chart.$hl = {ds:3, key:ind.key, live:"usd", unit:"USD", candles:true};
+      chart.draw();
+      cur.chart = chart; CHARTS.push(chart);
+
+      const vopts = baseOptions({chart:{}}, Math.max(span,30), false);
+      vopts.plugins.legend.display = false;
+      vopts.scales.x.min=xmin; vopts.scales.x.max=xmax;
+      vopts.scales.x.ticks.display = false;
+      vopts.scales.x.grid.display = false;
+      vopts.scales.y.position="right";
+      vopts.scales.y.min = 0;
+      vopts.scales.y.max = (Math.max.apply(null, volPts.map(p=>p.y).concat([1])))*1.18;
+      vopts.scales.y.ticks.maxTicksLimit = 2;
+      vopts.plugins.tooltip.callbacks.label = (c)=> `${c.dataset.label}: ${fmtCompact(c.parsed.y)} BTC`;
+      const vchart = new Chart(cv2, {type:"line", data:{datasets:[
+        {type:"bar", label:"거래량", data:volPts,
+         backgroundColor:volPts.map(p=> p.up ? "rgba(38,166,154,.55)" : "rgba(239,83,80,.55)"),
+         borderWidth:0, barPercentage:.72, categoryPercentage:.95, maxBarThickness:26},
+        {type:"line", label:"Volume MA 20", data:vmaPts, borderColor:"#f0883e", borderWidth:1.2,
+         pointRadius:0, tension:0}
+      ]}, options:vopts});
+      vchart.$hl = {ds:0, key:ind.key+"-vol", unit:"BTC"};
+      vchart.draw();
+      cur.volChart = vchart; CHARTS.push(vchart);
+
+      cur.emaPrev = idx.length>1 ? e8All[idx[idx.length-2]] : null;
+      cur.prevClose = raw.length>1 ? raw[raw.length-2][4] : null;
+    };
+    draw();
+    wirePeriods(ctr, state, draw);
+    TV_CARDS.push({apply:(usd)=>tvApplyLive(ind.key, cur, Math.round(usd*100)/100)});
   } else if(st==="missing"){
     const e=document.createElement("div"); e.className="empty";
     e.textContent="이번 갱신에서 데이터를 받지 못했습니다. 다음 실행에서 자동 재시도됩니다.";
@@ -811,6 +1036,7 @@ function render(){
   /* 다시 그리기 전에 기존 Chart 인스턴스를 확실히 정리(재조회 시 캔버스 누적/누수 방지) */
   CHARTS.forEach(c=>{ try{c.destroy();}catch(e){} });
   CHARTS.length = 0;
+  TV_CARDS.length = 0;
   const meta = DATA.meta||{};
   document.getElementById("subline").innerHTML =
     `갱신 <b>${meta.generated_at_kst||"-"}</b> · 가격 기준일 ${meta.price_asof||"-"} · 지표 ${meta.indicator_count||0}개 · ` +
@@ -1204,6 +1430,7 @@ function applyLiveSnapshot(){
   }
 
   /* 10) 차트 최고·최저 캘아웃의 현재값(실시간가)도 함께 갱신 */
+  tvLiveUpdate(usd);
   refreshHLCallouts();
 }
 
