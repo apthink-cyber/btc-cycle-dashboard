@@ -257,6 +257,200 @@ const candlePlugin = {
 Chart.register(candlePlugin);
 if(window["chartjs-plugin-annotation"]) Chart.register(window["chartjs-plugin-annotation"]);
 
+/* ------------------------------------------------------------------ */
+/* 공통 플러그인: 표시 구간 최고·최저 대비 현재값 캘아웃 (MTS 스타일)     */
+/*   차트마다 chart.$hl = {ds, key, live, signed} 로 기준 시리즈를 지정한다. */
+/*   - ds     : 최고·최저를 뽑을 데이터셋 번호(가격/지표 본선, 이동평균 제외) */
+/*   - live   : "usd" | "kimchi" | "fng" → 15초 실시간 값을 현재값으로 사용   */
+/*   - signed : 0을 넘나드는 시리즈(순유입·CVD 등)는 % 대신 부호 델타 표시    */
+/*   계산 결과는 chart.$hlInfo 에 남겨 검증 스크립트가 읽는다.            */
+/* ------------------------------------------------------------------ */
+const HL_SIGNED = new Set(["kimchi","mvrv_z","nupl","etf","whale"]);
+const HL_LIVE_PRICE = new Set(["halfyear","monthly_rsi","monthly_bb","ma25_macd","ma200_240",
+                               "rainbow","monthly_rsi_85","valuations","realized"]);
+
+function hlPoints(ds){
+  const out=[];
+  ((ds&&ds.data)||[]).forEach(p=>{
+    if(Array.isArray(p)){ if(typeof p[1]==="number" && isFinite(p[1])) out.push({x:p[0], y:p[1]}); }
+    else if(p && typeof p.y==="number" && isFinite(p.y) && typeof p.x==="number") out.push({x:p.x, y:p.y});
+  });
+  return out;
+}
+function hlLivePoint(cfg){
+  const st = LIVE.state;
+  if(!st) return null;
+  if(cfg.live==="usd" && isFinite(st.usd)) return {x:Date.now(), y:st.usd};
+  if(cfg.live==="kimchi" && isFinite(st.usd) && st.krw!=null && BASE && isFinite(BASE.fx))
+    return {x:Date.now(), y:(st.krw/(st.usd*BASE.fx)-1)*100};
+  if(cfg.live==="fng" && st.fng && isFinite(st.fng.value)) return {x:Date.now(), y:st.fng.value};
+  return null;
+}
+function hlValFmt(v){
+  const a=Math.abs(v);
+  if(a>=1e6) return fmtCompact(v);
+  if(a>=1000) return fmtNum(v,0);
+  if(a>=1) return fmtNum(v,2);
+  if(a>=0.01) return fmtNum(v,3);
+  return fmtNum(v,4);
+}
+function hlDateFmt(ms, spanDays, intraday){
+  const d=new Date(ms), p=n=>String(n).padStart(2,"0");
+  if(spanDays<=2.5 && intraday) return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  const md=`${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())}`;
+  return spanDays>400 ? `${String(d.getUTCFullYear()).slice(2)}/${md}` : md;
+}
+/* 현재값이 극값보다 몇 % 위/아래인지. 0 이하 극값·부호 시리즈는 %를 쓰지 않는다 */
+function hlRelText(cur, ext, signed, unit, scale){
+  const eps=1e-9;
+  const sc=Math.max(Math.abs(scale||0), Math.abs(ext), Math.abs(cur));
+  /* 극값이 시리즈 전체 크기에 비해 0에 가까우면 %가 폭주하므로 부호 델타로 표시 */
+  if(!signed && ext>eps && cur>0 && Math.abs(ext)>=sc*0.03){
+    const pct=(cur-ext)/ext*100;
+    if(isFinite(pct)) return {text:(pct>0?"+":(pct<0?"-":""))+Math.abs(pct).toFixed(2)+"%", kind:"pct", value:pct};
+  }
+  const d=cur-ext;
+  const suffix = (unit==="%") ? "%p" : "";
+  return {text:(d>0?"+":(d<0?"-":""))+fmtNum(Math.abs(d), Math.abs(d)>=100?0:2)+suffix, kind:"delta", value:d};
+}
+function hlStyle(){
+  return document.documentElement.dataset.theme==="light"
+    ? {high:"#d32f2f", low:"#1565c0", bg:"rgba(255,255,255,.90)", border:"rgba(18,22,29,.12)"}
+    : {high:"#ff6b6b", low:"#4dabf7", bg:"rgba(9,12,18,.80)", border:"rgba(255,255,255,.11)"};
+}
+function hlRoundRect(ctx,x,y,w,h,r){
+  r=Math.max(0, Math.min(r,h/2,w/2));
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath();
+}
+function hlBuildPill(ctx,text,px,py,pref,area){
+  const PADX=5, PH=17, GAP=7;
+  const w=ctx.measureText(text).width + PADX*2;
+  let align=pref;
+  if(align==="left" && px+GAP+w>area.right) align="right";
+  else if(align==="right" && px-GAP-w<area.left) align="left";
+  let left = align==="left" ? px+GAP : px-GAP-w;
+  left=Math.max(area.left+2, Math.min(left, area.right-2-w));
+  const cy=Math.max(area.top+PH/2+2, Math.min(py, area.bottom-PH/2-2));
+  return {text, left, cy, w, PH, PADX, align,
+          top:cy-PH/2, bottom:cy+PH/2, right:left+w};
+}
+function hlOverlap(a,b){
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+function drawHLCallout(chart){
+  const cfg=chart.$hl;
+  if(!cfg) return;
+  const area=chart.chartArea, xs=chart.scales.x, ys=chart.scales.y;
+  if(!area || !xs || !ys || !chart.data.datasets[cfg.ds]){ chart.$hlInfo=null; return; }
+  const inRange = p=>p.x>=xs.min-0.5 && p.x<=xs.max+0.5;
+  const closePts=hlPoints(chart.data.datasets[cfg.ds]).filter(inRange);
+  let pts=closePts;
+  /* 캔들 차트는 종가가 아니라 꼬리(고가·저가)의 최고·최저를 표시한다 */
+  if(cfg.candles && chart.$candles && chart.$candles.length){
+    const w=[];
+    chart.$candles.forEach(c=>{
+      if(c && isFinite(c[2])) w.push({x:c[0], y:c[2]});
+      if(c && isFinite(c[3])) w.push({x:c[0], y:c[3]});
+    });
+    const wr=w.filter(inRange);
+    if(wr.length>=2) pts=wr;
+  }
+  const live=hlLivePoint(cfg);
+  /* 실시간 값도 표시 구간 안이면 최고·최저 후보에 넣는다(신고가·신저가 반영) */
+  if(live && inRange(live) && isFinite(live.y)) pts=pts.concat([live]);
+  if(pts.length<2){ chart.$hlInfo=null; return; }
+  let hi=pts[0], lo=pts[0];
+  for(const p of pts){ if(p.y>hi.y) hi=p; if(p.y<lo.y) lo=p; }
+  const latest=closePts.length ? closePts.reduce((m,p)=>p.x>m.x?p:m, closePts[0])
+                               : pts.reduce((m,p)=>p.x>m.x?p:m, pts[0]);
+  const cur=live || latest;
+  const spanDays=Math.abs(xs.max-xs.min)/ONE_DAY;
+  /* 데이터 간격이 2시간 이하(분봉·틱)일 때만 1일 구간에서 HH:MM 표기 */
+  const times=closePts.map(p=>p.x).sort((a,b)=>a-b);
+  let medInt=Infinity;
+  if(times.length>1){
+    const diffs=[]; for(let i=1;i<times.length;i++){ const d=times[i]-times[i-1]; if(d>0) diffs.push(d); }
+    if(diffs.length){ diffs.sort((a,b)=>a-b); medInt=diffs[Math.floor(diffs.length/2)]; }
+  }
+  const intraday = medInt <= 2*3600*1000;
+  if(!isFinite(cur.y)){ chart.$hlInfo=null; return; }
+  if(Math.abs(hi.y-lo.y)<1e-12){
+    /* 구간 내 값이 모두 같으면(예: 1일 누적선) 비교할 고저가 없다 */
+    chart.$hlInfo={key:cfg.key||null, ds:cfg.ds, flat:true, spanDays:+spanDays.toFixed(1),
+                   current:{v:cur.y, date:hlDateFmt(cur.x,spanDays,intraday), live:!!live},
+                   high:{v:hi.y, drawn:false, rect:null, text:"", rel:""},
+                   low:{v:lo.y, drawn:false, rect:null, text:"", rel:""},
+                   area:[area.left,area.top,area.right,area.bottom]};
+    return;
+  }
+  /* 극값이 지금 보고 있는 현재 지점과 같으면(누적선의 오른끝 등) 라벨을 생략한다 */
+  const epsv=Math.max(1e-9, Math.abs(cur.y)*1e-9);
+  const hiIsCur = Math.abs(hi.y-cur.y)<=epsv;
+  const loIsCur = Math.abs(lo.y-cur.y)<=epsv;
+  if(hiIsCur && loIsCur){ chart.$hlInfo=null; return; }
+  const unit=(cfg.unit||"").trim();
+  const signed=!!cfg.signed || HL_SIGNED.has(cfg.key) || (lo.y<-1e-9);
+  const scale=Math.max(Math.abs(hi.y), Math.abs(lo.y), Math.abs(cur.y));
+  const hr=hlRelText(cur.y, hi.y, signed, unit, scale);
+  const lr=hlRelText(cur.y, lo.y, signed, unit, scale);
+  const hiText=`→ ${hlValFmt(hi.y)}(${hr.text}, ${hlDateFmt(hi.x,spanDays,intraday)})`;
+  const loText=`${hlValFmt(lo.y)}(${lr.text}, ${hlDateFmt(lo.x,spanDays,intraday)}) ←`;
+  const hx=xs.getPixelForValue(hi.x), hy=ys.getPixelForValue(hi.y);
+  const lx=xs.getPixelForValue(lo.x), ly=ys.getPixelForValue(lo.y);
+  const ctx=chart.ctx;
+  ctx.save();
+  ctx.font='600 10.5px "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
+  ctx.textBaseline="middle";
+  /* 고점 라벨은 점 위쪽, 저점 라벨은 점 아래쪽. 가장자리면 반대쪽으로 뒤집는다 */
+  let H=null, L=null;
+  if(!hiIsCur){
+    let hPy = hy-14; if(hPy-8.5 < area.top+2) hPy = hy+14;
+    H=hlBuildPill(ctx,hiText,hx,hPy,"left",area);
+  }
+  if(!loIsCur){
+    let lPy = ly+14; if(lPy+8.5 > area.bottom-2) lPy = ly-14;
+    L=hlBuildPill(ctx,loText,lx,lPy,"right",area);
+  }
+  if(H && L && hlOverlap(H,L)){
+    H=hlBuildPill(ctx,hiText,hx,area.top+10.5,"left",area);
+    L=hlBuildPill(ctx,loText,lx,area.bottom-10.5,"right",area);
+    if(hlOverlap(H,L)){
+      H=hlBuildPill(ctx,hiText,area.left+2,area.top+10.5,"left",area);
+      L=hlBuildPill(ctx,loText,area.right-2,area.bottom-10.5,"right",area);
+    }
+  }
+  const S=hlStyle();
+  [[H,S.high],[L,S.low]].forEach(([pill,color])=>{
+    if(!pill) return;
+    hlRoundRect(ctx, pill.left, pill.top, pill.w, pill.PH, 5);
+    ctx.fillStyle=S.bg; ctx.fill();
+    ctx.strokeStyle=S.border; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle=color; ctx.fillText(pill.text, pill.left+pill.PADX, pill.cy+0.5);
+  });
+  ctx.restore();
+  const rectOf = (pill)=> pill ? [+pill.left.toFixed(1),+pill.top.toFixed(1),+pill.w.toFixed(1),pill.PH] : null;
+  chart.$hlInfo={
+    key:cfg.key||null, ds:cfg.ds, signed, spanDays:+spanDays.toFixed(1),
+    current:{v:cur.y, date:hlDateFmt(cur.x,spanDays,intraday), live:!!live},
+    high:{v:hi.y, date:hlDateFmt(hi.x,spanDays,intraday), rel:hr.text, rel_kind:hr.kind, text:hiText,
+          drawn:!!H, rect:rectOf(H)},
+    low:{v:lo.y, date:hlDateFmt(lo.x,spanDays,intraday), rel:lr.text, rel_kind:lr.kind, text:loText,
+         drawn:!!L, rect:rectOf(L)},
+    area:[area.left,area.top,area.right,area.bottom],
+  };
+}
+Chart.register({id:"hlCallout", afterDatasetsDraw(chart){
+  try{ drawHLCallout(chart); }catch(e){ chart.$hlInfo={error:String(e && e.message || e)}; }
+}});
+function refreshHLCallouts(){
+  CHARTS.forEach(c=>{ if(c && c.$hl && c.$hl.live && c.canvas){ try{ c.draw(); }catch(e){} } });
+}
+
 function baseOptions(ind, spanDays, logScale){
   const ann = [];
   (ind.chart.refs||[]).forEach(r=>{
@@ -406,6 +600,8 @@ function makeCard(ind, grpEl){
         backgroundColor:hexA(d.color,.15),borderWidth:1.6,pointRadius:0,tension:.05,
         fill:!!d.fill, stepped:!!d.step}));
       const ch=new Chart(c,{type:"line",data:{datasets:ds},options:opt});
+      ch.$hl={ds:0, key:ind.key+"-"+i, live:(i===0?"usd":null)};
+      ch.draw();
       CHARTS.push(ch);
     });
   } else if(st==="missing"){
@@ -472,6 +668,7 @@ function makeCard(ind, grpEl){
         const chart = new Chart(cv, {type:"line", data:{datasets:[{label:"BTC", data:cds.map(c=>[c[0],c[4]]),
           borderColor:"rgba(247,147,26,0)", pointRadius:0}]}, options:opts});
         chart.$candles = cds;
+        chart.$hl = {ds:0, key:ind.key, live:"usd", unit:"USD", candles:true};
         chart.draw();   /* 생성 시 첫 draw 전에는 $candles가 없으므로 한 번 다시 그림 */
         local.push(chart); CHARTS.push(chart);
         return;
@@ -539,9 +736,17 @@ function makeCard(ind, grpEl){
         opts.plugins.legend.labels.boxWidth = 7;
         opts.plugins.legend.labels.font = {size:9};
         const c1=new Chart(cv, {type:"line", data:{datasets: bandSets.concat([price])}, options:opts});
+        c1.$hl={ds:bandSets.length, key:ind.key, live:"usd", unit:(ind.chart.unit||"").trim()};
+        c1.draw();
         local.push(c1); CHARTS.push(c1);
       } else {
         const c1=new Chart(cv, {type:"line", data:{datasets}, options:opts});
+        let hlLive=null;
+        if(HL_LIVE_PRICE.has(ind.key)) hlLive="usd";
+        else if(ind.key==="kimchi") hlLive="kimchi";
+        else if(ind.key==="fng") hlLive="fng";
+        c1.$hl={ds:(ind.key==="realized"?1:0), key:ind.key, live:hlLive, unit:(ind.chart.unit||"").trim()};
+        c1.draw();
         local.push(c1); CHARTS.push(c1);
       }
 
@@ -561,6 +766,10 @@ function makeCard(ind, grpEl){
           type:d.type||"line"
         }));
         const c2=new Chart(cv2, {type:"line", data:{datasets:ds2}, options:o2});
+        c2.$hl={ds:0, key:ind.key+"-2",
+                signed:(ind.key==="ma25_macd"||ind.key==="etf"||ind.key==="whale"),
+                unit:(ind.key==="ma200_240"||ind.key==="monthly_rsi"||ind.key==="monthly_rsi_85")?"":""};
+        c2.draw();
         local.push(c2); CHARTS.push(c2);
       }
     };
@@ -993,6 +1202,9 @@ function applyLiveSnapshot(){
     if(asof && st.fng.ts) asof.textContent = `기준일: ${kstStamp(st.fng.ts)} · 실시간`;
     setKpi("공포·탐욕", String(Math.round(st.fng.value)), "0~100", "neutral");
   }
+
+  /* 10) 차트 최고·최저 캘아웃의 현재값(실시간가)도 함께 갱신 */
+  refreshHLCallouts();
 }
 
 function liveStart(){
