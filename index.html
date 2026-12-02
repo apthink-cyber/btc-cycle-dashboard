@@ -600,7 +600,7 @@ function makeCard(ind, grpEl){
         backgroundColor:hexA(d.color,.15),borderWidth:1.6,pointRadius:0,tension:.05,
         fill:!!d.fill, stepped:!!d.step}));
       const ch=new Chart(c,{type:"line",data:{datasets:ds},options:opt});
-      ch.$hl={ds:0, key:ind.key+"-"+i, live:(i===0?"usd":null)};
+      ch.$hl={ds:0, key:ind.key+"-"+i, live:(i===0?"usd":null), unit:(i>=2?"%":"")};
       ch.draw();
       CHARTS.push(ch);
     });
