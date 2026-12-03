@@ -1190,7 +1190,7 @@ function denseMode(ind, aV, pNow){
 }
 /* 원본 시계열 묶음 → 1일·1주일용 촘촘한 시계열 묶음
    반환: {series:[...], meta:[...], feed}  (meta[i] = {mode, aV, pA, std}) */
-function denseSeriesSet(ind, days, rawList){
+function denseSeriesSet(ind, days, rawList, kinds){
   const feed = denseFeed(days);
   const pNow = liveUsd();
   if(!feed || !pNow) return null;
@@ -1199,6 +1199,14 @@ function denseSeriesSet(ind, days, rawList){
   const std = (LIVE.base() && LIVE.base().priceStd4y) || null;
   const series=[], meta=[];
   rawList.forEach((arr, idx)=>{
+    const isBar = kinds && kinds[idx] === "bar";
+    if(isBar){
+      /* 일별 막대(ETF 순유입·고래 순매수)는 분봉을 만들지 않고 선택 구간의 일간 막대만 (최소 3개 보장) */
+      const win = (arr||[]).filter(p=>p && p[0] >= now - days*ONE_DAY);
+      series.push(win.length>=2 ? win : (arr||[]).slice(-3));
+      meta.push({mode:"hold", aV:null, pA:null});
+      return;
+    }
     const src = (idx===0 && ind.key==="kimchi" && kim) ? kim : (arr||[]);
     if(!src.length){ series.push([]); meta.push({mode:"hold", aV:null, pA:null}); return; }
     const last = src[src.length-1];
@@ -1222,9 +1230,9 @@ function denseSeriesSet(ind, days, rawList){
       out.push([Math.max(now, out[out.length-1][0]+60000), vNow]);
     }
     series.push(out);
-    meta.push((m==="ratio"||m==="z"||m==="nupl") ? {mode:m, aV, pA, std} : {mode:"hold", aV:null, pA:null});
+    meta.push((m==="ratio"||m==="z"||m==="nupl"||m==="kimchi") ? {mode:m, aV, pA, std} : {mode:"hold", aV:null, pA:null});
   });
-  return {series, meta, feed};
+  return {series, meta, feed, live: meta.some(m=>m && (m.mode==="ratio"||m.mode==="z"||m.mode==="nupl"||m.mode==="kimchi"))};
 }
 /* 캔들 차트(반기봉 등)를 1일·1주일용 BTC 분·시간봉으로 재구성 */
 function denseCandles(ind, days, raw){
@@ -1522,7 +1530,7 @@ function makeCard(ind, grpEl, num){
         const refEnd = lastStamp((sub.line||[])[0] && (sub.line[0].data||[]));
         const rawSub = (sub.line||[]).map(d=>d.data);
         let sliced = sliceByPeriod(rawSub, days, refEnd);
-        const dens = (days===1||days===7) ? denseSeriesSet(ind, days, rawSub) : null;
+        const dens = (days===1||days===7) ? denseSeriesSet(ind, days, rawSub, (sub.line||[]).map(d=>d.type)) : null;
         if(dens) sliced = dens.series;
         if(dens && i===0 && PLABEL[ind.key]){
           PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]} · BTC ${days===1?"15분봉":"1시간봉"} 연동 근사`;
@@ -1851,11 +1859,13 @@ function makeCard(ind, grpEl, num){
       /* 1일·1주일: BTC 분·시간봉을 붙여 촘촘하게 다시 그린다 (실패하면 일간 그대로) */
       const lineDays = periodDays();
       const rawAll = lineRaw.map(d=>d.data).concat(line2Raw.map(d=>d.data), bandRaw.map(b=>b.data));
-      let dense = (lineDays===1||lineDays===7) ? denseSeriesSet(ind, lineDays, rawAll) : null;
+      let dense = (lineDays===1||lineDays===7)
+        ? denseSeriesSet(ind, lineDays, rawAll, lineRaw.map(d=>d.type).concat(line2Raw.map(d=>d.type))) : null;
       if(dense) sliced.splice(0, sliced.length, ...dense.series);
       if(PLABEL[ind.key]){
         PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]}`
-          + (dense ? ` · ${dense.feed.tf==="15m"?"15분봉":"1시간봉"} 연동 근사` : "");
+          + (dense ? (dense.live ? ` · ${dense.feed.tf==="15m"?"15분봉":"1시간봉"} 연동 근사`
+                                 : (["us10y","dxy","gold"].includes(ind.key) ? " · 일간 값 유지(위젯은 실시간)" : " · 일간 값 유지")) : "");
       }
       /* 이전 그림의 실시간 곡선 등록을 걷어낸다 */
       for(let i=DENSE_CHARTS.length-1;i>=0;i--){
@@ -2613,6 +2623,16 @@ window.BTCDASH_LIVE = LIVE;
 window.BTCDASH_TV = TVW;                 /* TradingView 위젯 레지스트리 */
 window.BTCDASH_REDRAW = REDRAW;
 window.BTCDASH_PERIOD = ()=>GPERIOD;
+window.BTCDASH_UPBIT = UPBIT;
+window.BTCDASH_DENSE = ()=>{
+  const days = (PERIOD_DAYS[GPERIOD]===1||PERIOD_DAYS[GPERIOD]===7) ? PERIOD_DAYS[GPERIOD] : 1;
+  const feed = denseFeed(days);
+  const kim = feed ? kimchiDense(days, feed) : null;
+  return {days, feed: feed ? {tf:feed.tf, n:feed.bars.length, src:feed.src} : null,
+          kimchi: kim ? kim.length : 0, up: upState(days<=1?15:60).bars.length,
+          upAt: upState(days<=1?15:60).at, upFails: upState(days<=1?15:60).fails,
+          fx: (LIVE.base()&&LIVE.base().fx)||null};
+};
 window.BTCDASH_SYMBOLS = {hero:"BITSTAMP:BTCUSD", spx:"FOREXCOM:SPXUSD", us10y:"FRED:DGS10",
                           dxy:"CAPITALCOM:DXY", gold:"OANDA:XAUUSD"};
 LIVE.tick = liveTick;
