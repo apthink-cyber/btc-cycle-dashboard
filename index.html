@@ -2060,12 +2060,12 @@ function applyLiveSnapshot(){
     setBadge("mvrv", mv, "", `${zone} · 실현가격 $${fmtNum(b.realized,0)}`, null, 3);
     setStat("mvrv", 0, zone);
     markLive("mvrv", `실현가격 $${fmtNum(b.realized,0)}`);
-
     const nupl = 1 - 1/mv;
     LIVE.derived.nupl = nupl;
     const npZone = nupl>=0.75?"탐욕":(nupl>=0.5?"신남":(nupl>=0.25?"낙관":(nupl>=0?"희망":(nupl>=-0.25?"불안":"항복"))));
     setBadge("nupl", nupl, "", `NUPL · ${npZone} (근사)`, null, 3);
     setStat("nupl", 0, npZone);
+    setKpi("NUPL", fmtNum(nupl, 3), `${npZone} · 실시간`, toneOf(nupl));
     markLive("nupl");
 
     if(b.priceStd4y){
@@ -2073,7 +2073,7 @@ function applyLiveSnapshot(){
       LIVE.derived.mvrv_z = z;
       const zz = z>7?"과열":(z>3?"고평가":(z<-0.5?"바닥권":"중립"));
       setBadge("mvrv_z", z, "", `${zz} · 일봉 4년 표준편차 근사`, null, 2);
-      setStat("mvrv_z", 0, zz);
+      setKpi("MVRV Z", fmtNum(z, 2), `${zz} · 실시간 근사`, toneOf(z));
       markLive("mvrv_z");
     }
   }
