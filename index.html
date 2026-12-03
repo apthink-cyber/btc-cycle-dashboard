@@ -1137,7 +1137,7 @@ function makeCard(ind, grpEl){
     card.appendChild(tvBox);
     const tvCap = document.createElement("div"); tvCap.className="tvcap";
     tvCap.innerHTML = `<span>TradingView · <b>BITSTAMP:BTCUSD</b> · 위젯 자체 데이터/툴바</span>`+
-      `<span style="margin-left:auto">interval <b id="tvi-${ind.key}">D</b> (1일봉)</span>`;
+      `<span style="margin-left:auto">interval <b id="tvi-${ind.key}">D · 1일봉</b></span>`;
     card.appendChild(tvCap);
     const tvc = mountTV(tvBox, {symbol:"BITSTAMP:BTCUSD", interval:"D"});
 
@@ -1286,7 +1286,7 @@ function makeCard(ind, grpEl){
         const iv = TV_INTERVAL[state.bar];
         tvc.setInterval(iv);
         const ivEl = document.getElementById("tvi-"+ind.key);
-        if(ivEl) ivEl.textContent = iv;
+        if(ivEl) ivEl.textContent = `${iv} · ${BAR_LABEL[state.bar]}`;
         if(tvCap) tvCap.querySelector("span").innerHTML =
           `TradingView · <b>BITSTAMP:BTCUSD</b> · 위젯 자체 데이터/툴바`;
         draw();
