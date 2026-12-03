@@ -2246,9 +2246,9 @@ def ind_tv_bitstamp(ctx):
     return {
         "id": 26, "key": "tv_bitstamp", "num": "TOP",
         "title": "BTC · Bitstamp BTC/USD",
-        "desc": "TradingView 레이아웃 dW69uYea 재현 — Bitstamp BTC/USD 캔들(1분·15분·1시간·4시간·1일·주봉) + EMA8 + 주봉 Bull Market Support Band + 거래량 MA20 · 기간 1일~전체",
+        "desc": "TradingView 위젯(BITSTAMP:BTCUSD) 실시간 차트 — 카드 안 '봉 단위' 7종(1분봉·15분봉·1시간봉·4시간봉·1일봉·주봉·달봉)으로 위젯 interval 을 바꾸고, 아래에 Bitstamp 체결 스트림 실시간 캔들 + 고저점 캘아웃",
         "status": "direct",
-        "source": "Bitstamp 공개 OHLC API (api/v2/ohlc/btcusd, 일봉 UTC) — TradingView 레이아웃 dW69uYea의 BITSTAMP:BTCUSD 구성 재현",
+        "source": "TradingView Advanced Chart 위젯(BITSTAMP:BTCUSD) + Bitstamp 공개 OHLC API (api/v2/ohlc/btcusd, 일봉 UTC) + Bitstamp 체결 스트림(WebSocket)",
         "as_of": ms_to_day(last[0]),
         "badge": {"label": "BTC/USD · Bitstamp", "value": last[4], "unit": "",
                   "hint": (f"전일 대비 {chg:+,.2f} ({pct:+.2f}%)" if chg is not None else "전일 값 없음")},
@@ -2256,17 +2256,14 @@ def ind_tv_bitstamp(ctx):
         "chart": {"type": "tv", "unit": "USD", "log": False, "candles": candles,
                   "candles_tf": candles_tf, "tf_meta": tf_meta,
                   "weekly": weeklies},
-        "note": ("TradingView 레이아웃 dW69uYea 의 화면 구성을 그대로 옮겼습니다 — "
-                 f"Bitstamp 1일봉 {len(candles):,}개({ms_to_day(candles[0][0])}~{ms_to_day(last[0])}), "
-                 "EMA(8, close), Bull Market Support Band(주봉 20SMA·21EMA, 직전 완료 주 기준), "
-                 "Volume(BTC)+Volume MA(20). "
-                 "'1분'(최근 3시간 180봉)·'15분'(최근 24시간 96봉)·'1시간'(최근 7일 168봉)·'4시간'(최근 30일 180봉)은 "
-                 "각 봉 주기의 EMA(8)·Volume MA(20)를 따로 계산해 그리고, 주봉 밴드는 24시간 축을 눌러 늘리지 않도록 뺐습니다. "
-                 "'주봉'은 2011년부터 일봉을 주 단위(월요일 시작)로 묶은 주봉과 주봉 Bull Market Support Band(20W SMA·21W EMA)입니다. "
-                 "화면의 분·시간봉은 열 때와 1분마다 브라우저에서 받을 수 있는 거래소(Kraken·Coinbase·OKX)의 같은 주기 봉으로 최신을 맞춥니다. "
-                 "레이아웃에 사용자가 직접 그려 둔 수평선(빨강 $73,794 등)은 "
-                 "지표가 아니라 그림이라 싣지 않았습니다. "
-                 "마지막 캔들·현재값은 15초마다 실시간 시세로 갱신됩니다."),
+        "note": ("대표 카드는 실제 TradingView Advanced Chart 위젯(BITSTAMP:BTCUSD)을 임베드했고, "
+                 "카드 안의 '봉 단위' 바(1분봉·15분봉·1시간봉·4시간봉·1일봉·주봉·달봉)가 위젯 interval(1·15·60·240·D·W·M)을 바꿉니다. "
+                 f"위젯은 TradingView 자체 실시간 데이터로 움직이고, 그 아래 캔버스는 Bitstamp 1일봉 {len(candles):,}개"
+                 f"({ms_to_day(candles[0][0])}~{ms_to_day(last[0])})와 분·시간봉·주봉·달봉을 같은 봉으로 그린 "
+                 "우리 계산 차트입니다(EMA(8), 주봉 Bull Market Support Band 20SMA·21EMA, 고저점 캘아웃). "
+                 "화면의 분·시간봉은 열 때와 1분마다 브라우저에서 받을 수 있는 거래소(Kraken·Coinbase·OKX)의 같은 주기 봉으로 최신을 맞추고, "
+                 "가격·마지막 봉·고저점 %는 Bitstamp 체결 스트림으로 초 단위 갱신됩니다. "
+                 "레이아웃에 사용자가 직접 그려 둔 수평선(빨강 $73,794 등)은 지표가 아니라 그림이라 싣지 않았습니다."),
     }
 
 
