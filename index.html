@@ -181,6 +181,27 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
 .tvcap b{color:var(--text);font-weight:600}
 .chartbox.hero{height:190px;margin-top:2px}
 .perlabel{margin-left:auto;font-size:10.5px;color:var(--dim);white-space:nowrap}
+/* 카드별 개별 기간 선택 (각 카드 내부 9종) */
+.cperbar{display:flex;align-items:center;gap:5px;margin:8px 0 0;padding:5px 7px;
+  border:1px solid var(--border);border-radius:10px;background:var(--card2);min-width:0}
+.cperbar .cpcl{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;
+  display:flex;align-items:center;gap:5px;flex:0 0 auto;padding-right:1px}
+.cperbar .cpcl::before{content:"";width:2px;height:11px;border-radius:2px;background:var(--muted);flex:0 0 auto}
+.cperbar .cpmark{font-size:9.5px;font-weight:700;letter-spacing:.1px;color:var(--blue);
+  border:1px solid rgba(66,165,245,.42);background:rgba(66,165,245,.10);border-radius:4px;
+  padding:0 4px;display:none;flex:0 0 auto}
+.cperbar.indiv{border-color:rgba(66,165,245,.42);background:rgba(66,165,245,.055)}
+.cperbar.indiv .cpcl::before{background:var(--blue)}
+.cperbar.indiv .cpmark{display:inline-block}
+.cperbar .btn{padding:3px 8px;font-size:11px;border-radius:6px;flex:0 0 auto}
+.cperbar .cpind{margin-left:auto;font-size:10px;color:var(--dim);white-space:nowrap;flex:0 0 auto}
+@media(max-width:760px){
+  .cperbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:4px;padding:5px 6px}
+  .cperbar::-webkit-scrollbar{height:0}
+  .cperbar .btn{padding:4px 8px;font-size:10.5px}
+  .cperbar .cpcl{font-size:10px}
+  .cperbar .cpind{display:none}
+}
 .lv.calc{color:var(--blue);border-color:rgba(66,165,245,.45);background:rgba(66,165,245,.1)}
 .lv.daily{color:var(--dim);border-color:var(--border);background:transparent}
 </style>
@@ -223,7 +244,10 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
       <b>데이터 다시 읽기</b> 버튼은 데이터 파일과 실시간 API를 함께 다시 조회합니다.<br>
       <b>봉 단위</b>(1분봉~달봉 7종)는 위 컨트롤의 아래 줄에서 <b>BTC 대표 차트(#1)</b>에만 적용되고,
       나머지 25개 카드는 위 줄의 <b>기간별 조회</b>(1일~전체 9종)를 따릅니다.
-      TradingView 위젯이 들어간 카드(S&P500·미10년물·달러·금)도 기간별 조회를 누르면 위젯 interval이 함께 바뀝니다.
+      상단 <b>기간별</b>을 누르면 <b>모든 카드가 그 기간으로 일괄 동기화</b>되고,
+      <b>카드 안의 기간 버튼</b>을 누르면 <b>그 카드만</b> 그 기간으로 바뀝니다(카드 안 '개별' 표시).
+      TradingView 위젯이 들어간 카드(S&P500·미10년물·달러·금)도 그 카드의 기간을 누르면
+      그 카드 위젯 interval만 바뀝니다. 사이클 표 카드는 기간 선택이 없는 표입니다.
       <b>1일·1주일</b>은 BTC 분·시간봉(Kraken/Coinbase/OKX)·업비트 분봉을 붙여 촘촘한 곡선으로 다시 그리고,
       체결 스트림 틱마다 마지막 값이 움직입니다(온체인 일간 지표는 BTC 가격 연동 근사).</div>
     <div style="margin-top:6px">값은 모두 공개 API 원자료로 계산되며, 각 카드의 출처·기준일·정확도 구분을 확인하세요.
@@ -608,7 +632,17 @@ const PERIOD_DAYS = {"1d":1, "1w":7, "1M":30, "3M":90, "6M":180, "1Y":365, "3Y":
 const PERIOD_LABEL = Object.fromEntries(PERIODS);
 const PERIOD_NOTE = {"1d":"최근 24시간", "1w":"최근 7일", "1M":"최근 30일", "3M":"최근 90일",
                      "6M":"최근 180일", "1Y":"최근 1년", "3Y":"최근 3년", "5Y":"최근 5년", "ALL":"보유 이력 전체"};
-let GPERIOD = "1Y";                  /* 기간별 조회 현재값 */
+let GPERIOD = "1Y";                  /* 기간별 조회 현재값 (상단 글로벌 바) */
+/* 카드별 기간: 카드마다 따로 고를 수 있고, 상단 글로벌 바를 누르면 전부 동기화된다.
+   값이 없으면 글로벌 기간을 따른다(초기 상태 = 글로벌과 동일). */
+const CARDPERIOD = {};                 /* key -> PERIODS key */
+function periodOf(key){ return CARDPERIOD[key] || GPERIOD; }
+function daysOf(key){ const d=PERIOD_DAYS[periodOf(key)]; return (d!=null ? d : 0); }
+/* 카드 캡션: 이 카드의 현재 기간을 그대로 적고, 상단과 다르면 '개별' 표시 */
+function periodCaption(key, extra){
+  const pk = periodOf(key);
+  return `기간별 조회 · ${PERIOD_LABEL[pk]}` + (extra||"") + (pk!==GPERIOD ? " · 개별" : "");
+}
 let GBAR = "1d";                     /* BTC 대표 차트 봉 단위 현재값 (전역 컨트롤) */
 let GBARLOG = false;                 /* BTC 대표 차트 로그축 */
 const BARBAR_APPLY = {fn:null};      /* 대표 카드가 등록하는 봉 단위 적용 함수 */
@@ -756,10 +790,12 @@ function tvIntervalFor(pk, symbol){
 function tvIvLabel(iv){
   return iv==="D" ? "1일봉" : (iv==="W" ? "주봉" : (iv==="M" ? "달봉" : iv+"분"));
 }
-function syncTVPeriods(){
+function syncTVPeriods(onlyKey){
   TV_PERIODS.forEach(t=>{
+    if(onlyKey && (!t.key || t.key!==onlyKey)) return;
     try{
-      const iv = tvIntervalFor(GPERIOD, t.rec.cfg.symbol);
+      const pk = t.key ? periodOf(t.key) : GPERIOD;
+      const iv = tvIntervalFor(pk, t.rec.cfg.symbol);
       if(String(t.rec.cfg.interval) !== iv){ t.rec.setInterval(iv); }
       if(t.label) t.label.textContent = `${iv} · ${tvIvLabel(iv)}`;
     }catch(e){}
@@ -846,8 +882,8 @@ function buildControlBars(){ buildPeriodBar(); buildBarBar(); }
 function buildPeriodBar(){
   const bar=document.getElementById("periodbar");
   if(!bar) return;
-  bar.innerHTML = `<span class="cl">기간별 <span class="who">나머지 25개 카드</span></span>`+
-    `<span class="csub">9종</span>`+
+  bar.innerHTML = `<span class="cl">기간별 <span class="who">나머지 25개 카드 일괄</span></span>`+
+    `<span class="csub">9종 · 누르면 전 카드 동기화</span>`+
     PERIODS.map(([k,l])=>`<button class="btn${k===GPERIOD?" on":""}" data-gp="${k}">${l}</button>`).join("")+
     `<span class="cnote" id="gp-note">${PERIOD_NOTE[GPERIOD]||""}</span>`;
   bar.querySelectorAll("[data-gp]").forEach(b=>{ b.onclick=()=>setGlobalPeriod(b.dataset.gp); });
@@ -867,19 +903,77 @@ function buildBarBar(){
 function setGlobalPeriod(k){
   if(!Object.prototype.hasOwnProperty.call(PERIOD_DAYS, k)) return;
   GPERIOD = k;
+  /* 상단 글로벌 바 = 전체 일괄 동기화: 모든 카드의 개별 기간을 같은 값으로 맞춘다 */
+  Object.keys(CARDPERIOD).forEach(key=>{ CARDPERIOD[key]=k; });
   document.querySelectorAll("#periodbar [data-gp]").forEach(b=>b.classList.toggle("on", b.dataset.gp===k));
   const note=document.getElementById("gp-note");
   if(note) note.textContent = PERIOD_NOTE[k]||"";
-  Object.keys(PLABEL).forEach(key=>{
-    const el=PLABEL[key];
-    if(el) el.textContent = `기간별 조회 · ${PERIOD_LABEL[k]}`;
-  });
+  syncCardPeriodBars();      /* 카드 안 9종 버튼의 on 상태·'개별' 표시도 함께 맞춤 */
+  updatePeriodLabels();
   /* 1일·1주일은 BTC 분·시간봉을 먼저 받아 두고 그린다 (도착하면 자동 재그림) */
   if(k==="1d") tfFetch("15m");
   else if(k==="1w") tfFetch("1h");
   if(k==="1d"||k==="1w") upbitFetch(k==="1d"?15:60);
   syncTVPeriods();
   redrawAll();
+}
+
+/* ------------------------------------------------------------------ */
+/* 카드별 개별 기간 컨트롤 (카드 2~26 내부 9종)                          */
+/*   · 카드마다 자기 기간(CARDPERIOD[key])만 바뀌고 그 카드만 다시 그린다  */
+/*   · 상단 글로벌 바를 누르면 전 카드가 그 기간으로 동기화된다             */
+/* ------------------------------------------------------------------ */
+function makeCardPeriodBar(key){
+  const bar=document.createElement("div");
+  bar.className="cperbar";
+  bar.id="cp-"+key;
+  bar.setAttribute("role","group");
+  bar.setAttribute("aria-label", key+" 카드 기간");
+  bar.innerHTML = `<span class="cpcl">기간</span><span class="cpmark">개별</span>`+
+    PERIODS.map(([k,l])=>`<button class="btn${k===periodOf(key)?" on":""}" data-cp="${k}" `+
+      `aria-pressed="${k===periodOf(key)}">${l}</button>`).join("")+
+    `<span class="cpind" id="cpi-${key}"></span>`;
+  bar.querySelectorAll("[data-cp]").forEach(b=>{ b.onclick=()=>setCardPeriod(key, b.dataset.cp); });
+  syncCardPeriodBar(key);
+  return bar;
+}
+function syncCardPeriodBar(key){
+  const bar=document.getElementById("cp-"+key);
+  if(!bar) return;
+  const pk=periodOf(key);
+  bar.querySelectorAll("[data-cp]").forEach(b=>{
+    const on = b.dataset.cp===pk;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on?"true":"false");
+  });
+  const indiv = (pk!==GPERIOD);
+  bar.classList.toggle("indiv", indiv);
+  const ind=document.getElementById("cpi-"+key);
+  if(ind) ind.textContent = indiv ? "이 카드만 적용" : "상단과 동일";
+}
+function syncCardPeriodBars(){
+  document.querySelectorAll(".cperbar").forEach(bar=>{
+    const key=bar.id.replace(/^cp-/,"");
+    syncCardPeriodBar(key);
+  });
+}
+function updatePeriodLabels(){
+  Object.keys(PLABEL).forEach(key=>{
+    const el=PLABEL[key];
+    if(el) el.textContent = periodCaption(key);
+  });
+}
+function setCardPeriod(key, k){
+  if(!Object.prototype.hasOwnProperty.call(PERIOD_DAYS, k)) return;
+  CARDPERIOD[key]=k;
+  syncCardPeriodBar(key);
+  updatePeriodLabels();
+  /* 이 카드가 1일·1주일이면 BTC 분·시간봉(김치프리미엄은 업비트 분봉)을 받아 둔다 */
+  if(k==="1d"){ tfFetch("15m"); upbitFetch(15); }
+  else if(k==="1w"){ tfFetch("1h"); upbitFetch(60); }
+  syncTVPeriods(key);        /* TradingView 위젯이 있는 카드는 이 카드 위젯만 interval 변경 */
+  const fn = REDRAW[key];
+  if(fn){ try{ fn(); }catch(e){} }
 }
 function setHeroBar(k){
   if(!BAR_LABEL[k]) return;
@@ -1440,6 +1534,8 @@ function makeCard(ind, grpEl, num){
   const card = document.createElement("div");
   card.className = "card" + (WIDE.has(ind.key)?" wide":"" );
   card.id = "card-"+ind.key;
+  /* 카드별 기간은 처음 만드는 순간 글로벌 기간과 같게 시작한다(이후엔 그 카드 선택 유지) */
+  if(!Object.prototype.hasOwnProperty.call(CARDPERIOD, ind.key)) CARDPERIOD[ind.key]=GPERIOD;
   /* 카드 안의 차트·통계는 그리는 순간 DOM 에 있어야 한다(id 로 찾아 갱신하므로).
      그래서 카드를 먼저 붙이고 내용을 채운다. */
   grpEl.appendChild(card);
@@ -1504,18 +1600,20 @@ function makeCard(ind, grpEl, num){
        · 아래 계산 차트 4개는 위 '기간별 조회' 바를 따른다            */
     const cap = document.createElement("div"); cap.className="tvcap";
     cap.innerHTML = `<span>TradingView · <b>FOREXCOM:SPXUSD</b> · S&P 500 지수</span>`+
-      `<span style="margin-left:auto">기간별 조회 연동 · <b id="tviv-macro">D · 1일봉</b></span>`;
+      `<span style="margin-left:auto">카드 기간 연동 · <b id="tviv-macro">D · 1일봉</b></span>`;
     const tvBox = document.createElement("div"); tvBox.className="tvbox small";
     card.appendChild(tvBox); card.appendChild(cap);
-    const spxTV = mountTV(tvBox, {symbol:"FOREXCOM:SPXUSD", interval:tvIntervalFor(GPERIOD, "FOREXCOM:SPXUSD"), lazy:true});
-    TV_PERIODS.push({rec:spxTV, label:cap.querySelector("#tviv-macro")});
+    const spxTV = mountTV(tvBox, {symbol:"FOREXCOM:SPXUSD", interval:tvIntervalFor(periodOf(ind.key), "FOREXCOM:SPXUSD"), lazy:true});
+    TV_PERIODS.push({rec:spxTV, label:cap.querySelector("#tviv-macro"), key:ind.key});
 
+    /* 이 카드만의 기간 9종 */
+    card.appendChild(makeCardPeriodBar(ind.key));
     const ctr = document.createElement("div"); ctr.className="controls";
-    ctr.innerHTML = `<span class="perlabel" id="pl-${ind.key}">기간별 조회 · ${PERIOD_LABEL[GPERIOD]}</span>`;
+    ctr.innerHTML = `<span class="perlabel" id="pl-${ind.key}">${periodCaption(ind.key)}</span>`;
     card.appendChild(ctr);
     PLABEL[ind.key] = ctr.querySelector(`#pl-${ind.key}`);
     const cap2 = document.createElement("div"); cap2.className="tvcap";
-    cap2.innerHTML = `<span>계산 차트 · <b>기간별 조회</b> 적용 (위)</span>`;
+    cap2.innerHTML = `<span>계산 차트 · <b>이 카드 기간</b> 적용</span>`;
     card.appendChild(cap2);
 
     let local=[];
@@ -1526,14 +1624,14 @@ function makeCard(ind, grpEl, num){
       (ind.chart.charts||[]).forEach((sub,i)=>{
         const c=cvs[i];
         if(!c) return;
-        const days = (PERIOD_DAYS[GPERIOD]!=null ? PERIOD_DAYS[GPERIOD] : 0);
+        const days = daysOf(ind.key);
         const refEnd = lastStamp((sub.line||[])[0] && (sub.line[0].data||[]));
         const rawSub = (sub.line||[]).map(d=>d.data);
         let sliced = sliceByPeriod(rawSub, days, refEnd);
         const dens = (days===1||days===7) ? denseSeriesSet(ind, days, rawSub, (sub.line||[]).map(d=>d.type)) : null;
         if(dens) sliced = dens.series;
         if(dens && i===0 && PLABEL[ind.key]){
-          PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]} · BTC ${days===1?"15분봉":"1시간봉"} 연동 근사`;
+          PLABEL[ind.key].textContent = periodCaption(ind.key, ` · BTC ${days===1?"15분봉":"1시간봉"} 연동 근사`);
         }
         const series = (sub.line||[]).map((d,k)=>Object.assign({}, d, {data:sliced[k]}));
         const opt = baseOptions({chart:{refs:sub.refs||[]}}, spanOf(series), sub.log);
@@ -1562,7 +1660,7 @@ function makeCard(ind, grpEl, num){
     /* 기간별 조회 바가 이 카드를 다시 그릴 수 있게 등록한다 */
     draw();
     REDRAW[ind.key] = draw;
-    const denseSub = ()=>{ const d=PERIOD_DAYS[GPERIOD]; if(d===1||d===7) draw(); };
+    const denseSub = ()=>{ const d=daysOf(ind.key); if(d===1||d===7) draw(); };
     INTRADAY.subs.push(denseSub);
     UPBIT.subs.push(denseSub);
   } else if(ind.chart && ind.chart.type==="tv"){
@@ -1755,11 +1853,11 @@ function makeCard(ind, grpEl, num){
   } else {
     /* ---- 컨트롤: 기간은 위 '기간별 조회' 바가 정한다 (카드별 봉 단위 없음) ---- */
     const state = {log: ind.chart.log||false};
-    const periodDays = ()=> (PERIOD_DAYS[GPERIOD]!=null ? PERIOD_DAYS[GPERIOD] : 0);
+    const periodDays = ()=> daysOf(ind.key);
     const showLog = !!(ind.chart.candles || ind.chart.log!==undefined);
     const ctr = document.createElement("div"); ctr.className="controls";
     ctr.innerHTML = (showLog?`<button class="btn${state.log?" on":""}" data-log="1">로그축</button>`:"") +
-      `<span class="perlabel" id="pl-${ind.key}">기간별 조회 · ${PERIOD_LABEL[GPERIOD]}</span>`;
+      `<span class="perlabel" id="pl-${ind.key}">${periodCaption(ind.key)}</span>`;
     PLABEL[ind.key] = ctr.querySelector(`#pl-${ind.key}`);
 
     /* TradingView 위젯이 있는 매크로 카드(10년물·달러인덱스·금)에는 위젯을 먼저 둔다 */
@@ -1771,16 +1869,18 @@ function makeCard(ind, grpEl, num){
     if(TV_PANEL){
       const cap = document.createElement("div"); cap.className="tvcap";
       cap.innerHTML = `<span>TradingView · <b>${TV_PANEL.symbol}</b> · ${TV_PANEL.title}</span>`+
-        `<span style="margin-left:auto">기간별 조회 연동 · <b id="tviv-${ind.key}">D · 1일봉</b></span>`;
+        `<span style="margin-left:auto">카드 기간 연동 · <b id="tviv-${ind.key}">D · 1일봉</b></span>`;
       const tvBox = document.createElement("div"); tvBox.className="tvbox small";
       card.appendChild(tvBox); card.appendChild(cap);
-      const rec = mountTV(tvBox, {symbol:TV_PANEL.symbol, interval:tvIntervalFor(GPERIOD, TV_PANEL.symbol),
+      const rec = mountTV(tvBox, {symbol:TV_PANEL.symbol, interval:tvIntervalFor(periodOf(ind.key), TV_PANEL.symbol),
                                   lazy:true, hideVolume:!!TV_PANEL.hideVolume});
-      TV_PERIODS.push({rec, label:cap.querySelector(`#tviv-${ind.key}`)});
+      TV_PERIODS.push({rec, label:cap.querySelector(`#tviv-${ind.key}`), key:ind.key});
       const cap2 = document.createElement("div"); cap2.className="tvcap";
-      cap2.innerHTML = `<span>계산 차트 · <b>기간별 조회</b> 적용 (위)</span>`;
+      cap2.innerHTML = `<span>계산 차트 · <b>이 카드 기간</b> 적용</span>`;
       card.appendChild(cap2);
     }
+    /* 이 카드만의 기간 9종 (상단 글로벌 바와 별개로 쓸 수 있다) */
+    card.appendChild(makeCardPeriodBar(ind.key));
     card.appendChild(ctr);
 
     const box = document.createElement("div"); box.className="chartbox";
@@ -1806,8 +1906,8 @@ function makeCard(ind, grpEl, num){
         const denseCd = (days===1||days===7) ? denseCandles(ind, days, ind.chart.candles) : null;
         if(denseCd && denseCd.length>8) cds = denseCd;
         if(PLABEL[ind.key]){
-          PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]}`
-            + (denseCd ? ` · ${days===1?"15분봉":"1시간봉"} 연동 근사` : "");
+          PLABEL[ind.key].textContent = periodCaption(ind.key,
+            (denseCd ? ` · ${days===1?"15분봉":"1시간봉"} 연동 근사` : ""));
         }
         const span = cds.length>1 ? (cds[cds.length-1][0]-cds[0][0])/ONE_DAY : 30;
         const opts = baseOptions({chart:{}}, Math.max(span,30), state.log);
@@ -1863,9 +1963,9 @@ function makeCard(ind, grpEl, num){
         ? denseSeriesSet(ind, lineDays, rawAll, lineRaw.map(d=>d.type).concat(line2Raw.map(d=>d.type))) : null;
       if(dense) sliced.splice(0, sliced.length, ...dense.series);
       if(PLABEL[ind.key]){
-        PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]}`
-          + (dense ? (dense.live ? ` · ${dense.feed.tf==="15m"?"15분봉":"1시간봉"} 연동 근사`
-                                 : (["us10y","dxy","gold"].includes(ind.key) ? " · 일간 값 유지(위젯은 실시간)" : " · 일간 값 유지")) : "");
+        PLABEL[ind.key].textContent = periodCaption(ind.key,
+          (dense ? (dense.live ? ` · ${dense.feed.tf==="15m"?"15분봉":"1시간봉"} 연동 근사`
+                               : (["us10y","dxy","gold"].includes(ind.key) ? " · 일간 값 유지(위젯은 실시간)" : " · 일간 값 유지")) : ""));
       }
       /* 이전 그림의 실시간 곡선 등록을 걷어낸다 */
       for(let i=DENSE_CHARTS.length-1;i>=0;i--){
@@ -1975,7 +2075,7 @@ function makeCard(ind, grpEl, num){
     /* 기간별 조회 바가 이 카드를 다시 그릴 수 있게 등록한다 */
     REDRAW[ind.key] = draw;
     /* BTC 분·시간봉(또는 업비트 분봉)이 새로 도착하면 1일·1주일 곡선만 다시 그린다 */
-    const denseSub = ()=>{ const d=PERIOD_DAYS[GPERIOD]; if(d===1||d===7) draw(); };
+    const denseSub = ()=>{ const d=daysOf(ind.key); if(d===1||d===7) draw(); };
     INTRADAY.subs.push(denseSub);
     UPBIT.subs.push(denseSub);
   }
@@ -2055,6 +2155,14 @@ function render(){
   BASE = computeBase();
   updateGuideZones();
   if(LIVE.state) applyLiveSnapshot();
+  /* render 는 분·시간봉 캐시를 비우므로, 1일·1주일을 보고 있는 카드가 있으면 다시 받아 둔다 */
+  const needTf = new Set();
+  Object.keys(CARDPERIOD).forEach(k=>{
+    const d = PERIOD_DAYS[CARDPERIOD[k]];
+    if(d===1) needTf.add("15m"); else if(d===7) needTf.add("1h");
+  });
+  if(needTf.has("15m")){ tfFetch("15m"); upbitFetch(15); }
+  if(needTf.has("1h")){ tfFetch("1h"); upbitFetch(60); }
 }
 
 /* 테마 */
@@ -2629,6 +2737,9 @@ window.BTCDASH_LIVE = LIVE;
 window.BTCDASH_TV = TVW;                 /* TradingView 위젯 레지스트리 */
 window.BTCDASH_REDRAW = REDRAW;
 window.BTCDASH_PERIOD = ()=>GPERIOD;
+window.BTCDASH_CARDPERIOD = ()=>Object.assign({}, CARDPERIOD);
+window.BTCDASH_SETCARDPERIOD = (key, k)=>setCardPeriod(key, k);
+window.BTCDASH_SETGLOBALPERIOD = (k)=>setGlobalPeriod(k);
 window.BTCDASH_UPBIT = UPBIT;
 window.BTCDASH_DENSE = ()=>{
   const days = (PERIOD_DAYS[GPERIOD]===1||PERIOD_DAYS[GPERIOD]===7) ? PERIOD_DAYS[GPERIOD] : 1;
