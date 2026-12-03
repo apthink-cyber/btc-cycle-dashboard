@@ -116,22 +116,50 @@ footer{margin-top:36px;color:var(--dim);font-size:11.5px;border-top:1px solid va
   background:rgba(38,166,154,.1);border-radius:5px;padding:0 4px;cursor:help}
 .lv.stale{color:var(--yellow);border-color:rgba(255,202,40,.45);background:rgba(255,202,40,.08)}
 .kpi .val.flash{transition:color .6s}
-/* 봉 단위(대표 차트) / 기간별 조회(나머지 카드) 컨트롤 */
-.ctlbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--border);
-  border-radius:12px;padding:9px 12px;background:var(--card);margin:0 0 16px}
-.ctlbar .cl{font-size:12.5px;font-weight:700;letter-spacing:-.1px;display:flex;align-items:center;gap:7px}
-.ctlbar .cl::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--orange)}
-.ctlbar .csub{font-size:10.5px;color:var(--dim)}
+/* 통합 컨트롤: 위 줄 = 기간별 조회(나머지 카드) / 아래 줄 = 봉 단위(BTC 대표) */
+.ctlbar{display:block;border:1px solid var(--border);
+  border-radius:12px;padding:7px 12px;background:var(--card);margin:0 0 16px}
+.ctlbar .ctlrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;padding:2px 0}
+.ctlbar .ctlrow+.ctlrow{border-top:1px dashed var(--border);margin-top:4px;padding-top:6px}
+.ctlbar .cl{font-size:12.5px;font-weight:700;letter-spacing:-.1px;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.ctlbar .cl::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--orange);flex:0 0 auto}
+.ctlbar .cl .who{font-size:10px;font-weight:700;letter-spacing:.2px;color:var(--orange);
+  border:1px solid rgba(247,147,26,.45);background:rgba(247,147,26,.10);border-radius:5px;padding:0 5px}
+.ctlbar .csub{font-size:10.5px;color:var(--dim);white-space:nowrap}
 .ctlbar .btn{padding:4px 10px;font-size:11.5px;border-radius:7px}
-.ctlbar .cnote{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
+.ctlbar .cnote{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctlbar.sticky{position:sticky;top:0;z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.28)}
 html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)}
+/* 카드 설명 · 고점/저점 가이드 */
+.guide{margin:9px 0 3px;border:1px solid var(--border);border-radius:11px;background:var(--card2);padding:8px 10px}
+.guide .ghead{display:flex;gap:7px;align-items:flex-start;flex-wrap:wrap;font-size:11.2px;color:var(--muted);line-height:1.45}
+.guide .ghead .gtxt{flex:1;min-width:180px}
+.guide .ghead b{color:var(--text);font-weight:600}
+.guide .gzone{font-size:9.8px;font-weight:700;border-radius:999px;padding:1px 7px;border:1px solid var(--border);
+  color:var(--muted);white-space:nowrap;flex:0 0 auto}
+.guide .gzone.hot{color:#ff8a80;border-color:rgba(239,83,80,.5);background:rgba(239,83,80,.10)}
+.guide .gzone.cold{color:#69f0ae;border-color:rgba(38,166,154,.5);background:rgba(38,166,154,.10)}
+.guide .gzone.mid{color:#ffd54f;border-color:rgba(255,202,40,.45);background:rgba(255,202,40,.08)}
+.guide .ggrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.guide .gbox{border:1px solid var(--border);border-left:3px solid var(--border);border-radius:8px;
+  padding:5px 8px;background:var(--card);min-width:0}
+.guide .gbox.hot{border-left-color:#ef5350}
+.guide .gbox.cold{border-left-color:#26a69a}
+.guide .gbox .gh{font-size:9.8px;color:var(--dim);letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide .gbox .gt{font-size:10.8px;color:var(--text);line-height:1.38;margin-top:1px;word-break:keep-all}
 @media(max-width:760px){
-  .ctlbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding:7px 9px}
+  .ctlbar{padding:6px 9px}
+  .ctlbar .ctlrow{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px}
+  .ctlbar .ctlrow::-webkit-scrollbar{height:0}
   .ctlbar.sticky{position:static;box-shadow:none}
   .ctlbar .btn{flex:0 0 auto;padding:5px 10px;font-size:11px}
-  .ctlbar .csub,.ctlbar .cnote{display:none}
+  .ctlbar .csub{display:none}
+  .ctlbar .cnote{display:none}
   .ctlbar .cl{flex:0 0 auto;font-size:11.5px;padding-right:2px}
+  .guide .ggrid{grid-template-columns:1fr 1fr;gap:5px}
+  .guide .gbox{padding:4px 6px}
+  .guide .gbox .gt{font-size:10.2px}
+  .guide .gbox .gh{font-size:9.2px}
   .chipbar{flex-wrap:wrap;gap:5px;padding:6px 8px}
   .chipbar .btn{flex:0 0 auto;padding:4px 8px;font-size:11px}
   .chipbar .csub{display:none}
@@ -180,8 +208,11 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
 
   <div class="legendbar" id="legendbar"></div>
 
-  <!-- 카드 2~26 공통 '기간별 조회' 바 (대표 차트의 봉 단위와 완전히 분리) -->
-  <div class="ctlbar sticky" id="periodbar" aria-label="기간별 조회"></div>
+  <!-- 통합 컨트롤 — 위 줄: 기간별 조회(나머지 25개 카드 공통) / 아래 줄: BTC 봉 단위(대표 차트 전용) -->
+  <div class="ctlbar sticky" id="ctlbar" aria-label="차트 컨트롤">
+    <div class="ctlrow" id="periodbar" role="group" aria-label="기간별 조회"></div>
+    <div class="ctlrow" id="barunitbar" role="group" aria-label="BTC 봉 단위"></div>
+  </div>
 
   <div id="sections"></div>
 
@@ -190,8 +221,11 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
       <b>Bitstamp 체결 스트림(WebSocket)으로 실시간</b> 갱신되고, 스트림이 끊기면 <b>15초 폴링</b>으로 이어집니다.
       과거 시계열·온체인 지표는 <code>python3 update_data.py</code>(매일 06:25 자동)로 <code>data.json</code> / <code>data.js</code>에 저장되며,
       <b>데이터 다시 읽기</b> 버튼은 데이터 파일과 실시간 API를 함께 다시 조회합니다.<br>
-      <b>봉 단위</b>(1분봉~달봉 7종)는 대표 차트(#26) 전용이고, 나머지 카드에는 위의 <b>기간별 조회</b>(1일~전체 9종)만 적용됩니다.
-      TradingView 위젯이 들어간 카드는 위젯 자체 툴바·기간으로 움직이고, 그 아래 우리 계산 차트가 선택한 기간을 따릅니다.</div>
+      <b>봉 단위</b>(1분봉~달봉 7종)는 위 컨트롤의 아래 줄에서 <b>BTC 대표 차트(#1)</b>에만 적용되고,
+      나머지 25개 카드는 위 줄의 <b>기간별 조회</b>(1일~전체 9종)를 따릅니다.
+      TradingView 위젯이 들어간 카드(S&P500·미10년물·달러·금)도 기간별 조회를 누르면 위젯 interval이 함께 바뀝니다.
+      <b>1일·1주일</b>은 BTC 분·시간봉(Kraken/Coinbase/OKX)·업비트 분봉을 붙여 촘촘한 곡선으로 다시 그리고,
+      체결 스트림 틱마다 마지막 값이 움직입니다(온체인 일간 지표는 BTC 가격 연동 근사).</div>
     <div style="margin-top:6px">값은 모두 공개 API 원자료로 계산되며, 각 카드의 출처·기준일·정확도 구분을 확인하세요.
       투자 판단의 근거로 쓰기 전에 원 출처를 함께 보시길 권합니다.</div>
     <div class="srcs" id="srcs"></div>
@@ -205,7 +239,7 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
 /* ------------------------------------------------------------------ */
 const STATUS_LABEL = {direct:"직접 계산", proxy:"근사·대체", partial:"부분 수집", missing:"미연동"};
 /* 카드 배치: 1순위 매크로 → 2순위 수급·온체인 → 3순위 추세 → 4순위 장기 사이클.
-   카드 번호(#1~#25)는 지표 ID 그대로 두고, 화면 순서만 바꾼다.
+   화면에 보이는 순서 그대로 #1(대표 차트)~#26 으로 번호를 매긴다(render 에서 순서대로 부여).
    짝수 칸이 안 맞는 섹션은 WIDE 카드로 한 줄을 채워 행이 비지 않게 한다. */
 const GROUPS = [
   {id:"hero", title:"대표 차트 · TradingView BITSTAMP:BTCUSD (봉 단위 7종 · 실시간)", ids:[26]},
@@ -551,7 +585,7 @@ function spanOf(series){
 
 /* ------------------------------------------------------------------ */
 /* 컨트롤 두 갈래                                                       */
-/*   (A) 대표 차트(#26) 전용 '봉 단위' 7종  → TradingView interval      */
+/*   (A) 대표 차트(#1) 전용 '봉 단위' 7종  → TradingView interval       */
 /*   (B) 나머지 카드(2~26) 공통 '기간별 조회' 9종 → 계산 차트 표시 구간   */
 /*   두 갈래는 서로 섞이지 않는다: 분·시간봉은 대표 차트 밖에 나오지 않음. */
 /* ------------------------------------------------------------------ */
@@ -562,17 +596,22 @@ const MIN15 = 15*60*1000;
 const BAR_UNITS = [["1m","1분봉"],["15m","15분봉"],["1h","1시간봉"],["4h","4시간봉"],
                    ["1d","1일봉"],["1W","주봉"],["1M","달봉"]];
 const BAR_LABEL = Object.fromEntries(BAR_UNITS);
+const BAR_NOTE = {"1m":"최근 3시간", "15m":"최근 24시간", "1h":"최근 7일", "4h":"최근 30일",
+                  "1d":"최근 180일", "1W":"최근 2년", "1M":"최근 5년"};
 const TV_INTERVAL = {"1m":"1", "15m":"15", "1h":"60", "4h":"240", "1d":"D", "1W":"W", "1M":"M"};
 const BAR_SHOW = {"1m":120, "15m":96, "1h":120, "4h":120, "1d":180, "1W":104, "1M":60};
 
-/* (B) 기간별 조회 — 나머지 카드 공통 */
-const PERIODS = [["1d","1일"],["1w","1주"],["1M","1달"],["3M","3개월"],["6M","6개월"],
+/* (B) 기간별 조회 — 나머지 카드 공통 (사용자 요청 라벨 그대로) */
+const PERIODS = [["1d","1일"],["1w","1주일"],["1M","1달"],["3M","3달"],["6M","6달"],
                  ["1Y","1년"],["3Y","3년"],["5Y","5년"],["ALL","전체"]];
 const PERIOD_DAYS = {"1d":1, "1w":7, "1M":30, "3M":90, "6M":180, "1Y":365, "3Y":1095, "5Y":1825, "ALL":0};
 const PERIOD_LABEL = Object.fromEntries(PERIODS);
 const PERIOD_NOTE = {"1d":"최근 24시간", "1w":"최근 7일", "1M":"최근 30일", "3M":"최근 90일",
                      "6M":"최근 180일", "1Y":"최근 1년", "3Y":"최근 3년", "5Y":"최근 5년", "ALL":"보유 이력 전체"};
 let GPERIOD = "1Y";                  /* 기간별 조회 현재값 */
+let GBAR = "1d";                     /* BTC 대표 차트 봉 단위 현재값 (전역 컨트롤) */
+let GBARLOG = false;                 /* BTC 대표 차트 로그축 */
+const BARBAR_APPLY = {fn:null};      /* 대표 카드가 등록하는 봉 단위 적용 함수 */
 const REDRAW = {};                     /* 카드별 다시 그리기 함수 */
 const PLABEL = {};                     /* 카드별 기간 표시 요소 */
 
@@ -708,6 +747,24 @@ function tvMonthly(candles){
 /*   · 스크립트가 막힌 환경이면 안내 문구로 대체하고 계산 차트는 그대로.   */
 /* ------------------------------------------------------------------ */
 const TVW = {list:[], pending:null, ok:null, loaded:false};
+const TV_PERIODS = [];      /* 기간별 조회에 따라 interval 을 바꾸는 매크로 위젯 */
+const TV_PERIOD_IV = {"1d":"5", "1w":"60", "1M":"D", "3M":"D", "6M":"D", "1Y":"D", "3Y":"W", "5Y":"W", "ALL":"M"};
+function tvIntervalFor(pk, symbol){
+  if(symbol==="FRED:DGS10") return (pk==="3Y"||pk==="5Y"||pk==="ALL") ? (TV_PERIOD_IV[pk]||"D") : "D";
+  return TV_PERIOD_IV[pk] || "D";
+}
+function tvIvLabel(iv){
+  return iv==="D" ? "1일봉" : (iv==="W" ? "주봉" : (iv==="M" ? "달봉" : iv+"분"));
+}
+function syncTVPeriods(){
+  TV_PERIODS.forEach(t=>{
+    try{
+      const iv = tvIntervalFor(GPERIOD, t.rec.cfg.symbol);
+      if(String(t.rec.cfg.interval) !== iv){ t.rec.setInterval(iv); }
+      if(t.label) t.label.textContent = `${iv} · ${tvIvLabel(iv)}`;
+    }catch(e){}
+  });
+}
 function tvTheme(){ return document.documentElement.dataset.theme==="light" ? "light" : "dark"; }
 function tvLoad(){
   if(window.TradingView && window.TradingView.widget){ TVW.loaded=true; return Promise.resolve(true); }
@@ -780,14 +837,32 @@ function tvRebuildThemes(){
 /* ------------------------------------------------------------------ */
 /* '기간별 조회' 글로벌 바 (카드 2~26 공통)                              */
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* 통합 컨트롤 바                                                        */
+/*   위 줄  : '기간별 조회' 9종 — 카드 2~26 공통 (계산 차트 표시 구간)   */
+/*   아래 줄: '봉 단위' 7종 + 로그축 — BTC 대표 차트(#1) 전용            */
+/* ------------------------------------------------------------------ */
+function buildControlBars(){ buildPeriodBar(); buildBarBar(); }
 function buildPeriodBar(){
   const bar=document.getElementById("periodbar");
   if(!bar) return;
-  bar.innerHTML = `<span class="cl">기간별 조회</span>`+
-    `<span class="csub">카드 2~26 공통 · 9종</span>`+
+  bar.innerHTML = `<span class="cl">기간별 <span class="who">나머지 25개 카드</span></span>`+
+    `<span class="csub">9종</span>`+
     PERIODS.map(([k,l])=>`<button class="btn${k===GPERIOD?" on":""}" data-gp="${k}">${l}</button>`).join("")+
     `<span class="cnote" id="gp-note">${PERIOD_NOTE[GPERIOD]||""}</span>`;
   bar.querySelectorAll("[data-gp]").forEach(b=>{ b.onclick=()=>setGlobalPeriod(b.dataset.gp); });
+}
+function buildBarBar(){
+  const bar=document.getElementById("barunitbar");
+  if(!bar) return;
+  bar.innerHTML = `<span class="cl">봉 단위 <span class="who">BTC 대표</span></span>`+
+    `<span class="csub">대표 차트 전용 · 7종</span>`+
+    BAR_UNITS.map(([k,l])=>`<button class="btn${k===GBAR?" on":""}" data-bb="${k}">${l}</button>`).join("")+
+    `<button class="btn${GBARLOG?" on":""}" data-bblog="1">로그축</button>`+
+    `<span class="cnote" id="bb-note">${BAR_NOTE[GBAR]||""}</span>`;
+  bar.querySelectorAll("[data-bb]").forEach(b=>{ b.onclick=()=>setHeroBar(b.dataset.bb); });
+  const lg=bar.querySelector("[data-bblog]");
+  if(lg) lg.onclick=()=>{ GBARLOG=!GBARLOG; lg.classList.toggle("on", GBARLOG); applyHeroBar(); };
 }
 function setGlobalPeriod(k){
   if(!Object.prototype.hasOwnProperty.call(PERIOD_DAYS, k)) return;
@@ -799,7 +874,24 @@ function setGlobalPeriod(k){
     const el=PLABEL[key];
     if(el) el.textContent = `기간별 조회 · ${PERIOD_LABEL[k]}`;
   });
+  /* 1일·1주일은 BTC 분·시간봉을 먼저 받아 두고 그린다 (도착하면 자동 재그림) */
+  if(k==="1d") tfFetch("15m");
+  else if(k==="1w") tfFetch("1h");
+  if(k==="1d"||k==="1w") upbitFetch(k==="1d"?15:60);
+  syncTVPeriods();
   redrawAll();
+}
+function setHeroBar(k){
+  if(!BAR_LABEL[k]) return;
+  GBAR = k;
+  document.querySelectorAll("#barunitbar [data-bb]").forEach(b=>b.classList.toggle("on", b.dataset.bb===k));
+  const note=document.getElementById("bb-note");
+  if(note) note.textContent = BAR_NOTE[k]||"";
+  applyHeroBar();
+}
+function applyHeroBar(){
+  if(!BARBAR_APPLY.fn) return;
+  try{ BARBAR_APPLY.fn(GBAR, GBARLOG); }catch(e){ console.warn("봉 단위 적용 실패", e); }
 }
 function redrawAll(){
   const fns = Object.values(REDRAW);
@@ -999,12 +1091,344 @@ function tvBmsbWeekly(candles){
   }
   return {upper, lower};
 }
+/* ------------------------------------------------------------------ */
+/* 1일·1주일 촘촘한 곡선 (BTC 분·시간봉 연동 근사 · 실시간)               */
+/*   · 15m(1일)·1h(1주일) 봉을 Kraken/Coinbase/OKX 에서 받아 96~168점     */
+/*   · 가격 계열은 마지막 값에 BTC 가격비를 곱해 실제 24시간·7일 흐름을 그림 */
+/*   · MVRV/NUPL/MVRV Z 는 실현가격·표준편차 식으로 다시 계산              */
+/*   · 김치프리미엄은 업비트 KRW-BTC 분봉 ÷ (USD 분봉 × 고정환율) 실데이터   */
+/*   · 이동평균·밴드처럼 천천히 변하는 계열은 마지막 값으로 평평하게 유지    */
+/* ------------------------------------------------------------------ */
+const UPBIT = {tfs:{}, subs:[]};
+function upState(m){
+  const k=String(m);
+  return UPBIT.tfs[k] || (UPBIT.tfs[k] = {bars:[], at:0, busy:false, fails:0, nextTry:0});
+}
+async function upbitFetch(m){
+  const st = upState(m), now = Date.now();
+  if(st.busy || now < (st.nextTry||0) || now - st.at < 50000) return st.bars.length>0;
+  st.busy = true;
+  try{
+    const url = `https://api.upbit.com/v1/candles/minutes/${m}?market=KRW-BTC&count=200`;
+    const j = await fetchJSON(url, 8000);
+    const bars = (Array.isArray(j)?j:[]).map(c=>[Date.parse(String(c.candle_date_time_utc||"")+"Z"), Number(c.trade_price)])
+      .filter(p=>isFinite(p[0]) && isFinite(p[1]) && p[1]>0).sort((a,b)=>a[0]-b[0]);
+    if(bars.length>=8){ st.bars=bars; st.at=Date.now(); st.fails=0; }
+    else { st.fails++; st.nextTry=Date.now()+90000; }
+  }catch(e){
+    st.fails++;
+    st.nextTry = Date.now()+Math.min(300000, 30000*Math.pow(2, Math.min(4, st.fails)));
+  } finally {
+    st.busy=false;
+    UPBIT.subs.forEach(fn=>{ try{ fn(); }catch(e){} });
+  }
+  return st.bars.length>0;
+}
+const DENSE_CHARTS = [];       /* 실시간 틱마다 마지막 점을 움직이는 곡선 차트 */
+const PRICE_SRC = {daily:[]};
+function priceDailyCandles(){
+  if(PRICE_SRC.daily.length) return PRICE_SRC.daily;
+  const ind = ((DATA&&DATA.indicators)||[]).find(x=>x.key==="tv_bitstamp");
+  PRICE_SRC.daily = ((ind&&ind.chart&&ind.chart.candles)||[]).slice();
+  return PRICE_SRC.daily;
+}
+/* 앵커 시점의 BTC 종가 (일봉에서 찾음) */
+function btcPriceAt(t){
+  const d = priceDailyCandles();
+  if(!d.length) return (DATA&&DATA.meta&&DATA.meta.price)||null;
+  let lo=0, hi=d.length-1, idx=0;
+  while(lo<=hi){ const mid=(lo+hi)>>1; if(d[mid][0]<=t){ idx=mid; lo=mid+1; } else hi=mid-1; }
+  return d[idx][4];
+}
+function liveUsd(){
+  return (LIVE.state && isFinite(LIVE.state.usd)) ? LIVE.state.usd
+       : ((DATA&&DATA.meta&&isFinite(DATA.meta.price)) ? DATA.meta.price : null);
+}
+/* 1일·1주일용 BTC 분·시간봉 (없으면 null) */
+function denseFeed(days){
+  if(!(days===1||days===7)) return null;
+  const tf = days<=1 ? "15m" : "1h";
+  const st = tfState(tf);
+  const need = days<=1 ? 48 : 96;
+  if(st.bars.length < need) return null;
+  const now = Date.now()
+  const bars = st.bars.filter(b=>b[0] >= now - days*ONE_DAY - 30*60000).sort((a,b)=>a[0]-b[0]);
+  if(bars.length < 12) return null;
+  return {bars, tf, src:st.src||""};
+}
+function nearestBar(bars, t){
+  let best=null, bd=Infinity;
+  for(const b of bars){ const d=Math.abs(b[0]-t); if(d<bd){ bd=d; best=b; } }
+  return best;
+}
+/* 김치프리미엄 실데이터 분봉: 업비트 KRW ÷ (USD × 고정환율) − 1 */
+function kimchiDense(days, feed){
+  const m = days<=1 ? 15 : 60;
+  const st = upState(m);
+  const fx = (LIVE.base() && LIVE.base().fx) || (DATA&&DATA.meta&&DATA.meta.fx_usdkrw);
+  if(!fx || st.bars.length<8 || !feed) return null;
+  const cut = Date.now() - days*ONE_DAY;
+  const out=[];
+  for(const [t,krw] of st.bars){
+    if(t < cut) continue;
+    const u = nearestBar(feed.bars, t);
+    if(!u || !u[4]) continue;
+    const v = (krw/(u[4]*fx)-1)*100;
+    if(isFinite(v) && Math.abs(v)<60) out.push([t, +v.toFixed(3)]);
+  }
+  return out.length>=8 ? out : null;
+}
+/* 계열별 근사 방식 */
+function denseMode(ind, aV, pNow){
+  const k = ind.key;
+  if(k==="kimchi") return "kimchi";
+  if(k==="mvrv") return "ratio";
+  if(k==="mvrv_z") return "z";
+  if(k==="nupl") return "nupl";
+  if(aV>0 && pNow>0 && Math.abs(aV/pNow-1) < 0.45) return "ratio";   /* BTC 가격 스케일 계열 */
+  return "hold";                                                     /* 이동평균·밴드·금리·지수 등 */
+}
+/* 원본 시계열 묶음 → 1일·1주일용 촘촘한 시계열 묶음
+   반환: {series:[...], meta:[...], feed}  (meta[i] = {mode, aV, pA, std}) */
+function denseSeriesSet(ind, days, rawList){
+  const feed = denseFeed(days);
+  const pNow = liveUsd();
+  if(!feed || !pNow) return null;
+  const now = Date.now();
+  const kim = kimchiDense(days, feed);
+  const std = (LIVE.base() && LIVE.base().priceStd4y) || null;
+  const series=[], meta=[];
+  rawList.forEach((arr, idx)=>{
+    const src = (idx===0 && ind.key==="kimchi" && kim) ? kim : (arr||[]);
+    if(!src.length){ series.push([]); meta.push({mode:"hold", aV:null, pA:null}); return; }
+    const last = src[src.length-1];
+    const aV = last && last[1]!==undefined ? last[1] : null;
+    if(aV===null || !isFinite(aV)){ series.push([]); meta.push({mode:"hold", aV:null, pA:null}); return; }
+    const mode = denseMode(ind, aV, pNow);
+    const pA = btcPriceAt(last[0]) || (feed.bars[0] && feed.bars[0][4]) || pNow;
+    let out;
+    if(mode==="kimchi" && kim){ out = kim.slice(); }
+    else if(mode==="ratio"){ out = feed.bars.map(b=>[b[0], aV*(b[4]/pA)]); }
+    else if(mode==="z" && std){ out = feed.bars.map(b=>[b[0], aV + (b[4]-pA)/std]); }
+    else if(mode==="nupl"){ out = feed.bars.map(b=>[b[0], 1 - 1/(aV*(b[4]/pA))]); }
+    else { out = feed.bars.map(b=>[b[0], aV]); }
+    const m = (mode==="kimchi" && !kim) ? "hold" : mode;
+    /* 현재 시점(지금) 점을 붙여 마지막 값이 실시간으로 보이게 */
+    if(out.length){
+      let vNow = aV;
+      if(m==="ratio") vNow = aV*(pNow/pA);
+      else if(m==="z" && std) vNow = aV + (pNow-pA)/std;
+      else if(m==="nupl") vNow = 1 - 1/(aV*(pNow/pA));
+      out.push([Math.max(now, out[out.length-1][0]+60000), vNow]);
+    }
+    series.push(out);
+    meta.push((m==="ratio"||m==="z"||m==="nupl") ? {mode:m, aV, pA, std} : {mode:"hold", aV:null, pA:null});
+  });
+  return {series, meta, feed};
+}
+/* 캔들 차트(반기봉 등)를 1일·1주일용 BTC 분·시간봉으로 재구성 */
+function denseCandles(ind, days, raw){
+  const feed = denseFeed(days);
+  if(!feed || !raw || !raw.length) return null;
+  const lastClose = raw[raw.length-1][4];
+  const pA = btcPriceAt(raw[raw.length-1][0]);
+  if(!lastClose || !pA) return null;
+  const sc = lastClose / pA;
+  return feed.bars.map(b=>[b[0], b[1]*sc, b[2]*sc, b[3]*sc, b[4]*sc, b[5]||0]);
+}
+/* 실시간 틱: 근사 곡선의 마지막 점을 현재가로 이동 */
+function refreshDenseLive(usd){
+  if(!usd || !isFinite(usd)) return;
+  DENSE_CHARTS.forEach(entry=>{
+    try{
+      const ch = entry.chart, m = entry.meta;
+      if(!ch || !ch.data || !m || !m.pA) return;
+      const ds = ch.data.datasets[entry.di];
+      if(!ds || !ds.data || !ds.data.length) return;
+      let v = null;
+      if(m.mode==="ratio") v = m.aV*(usd/m.pA);
+      else if(m.mode==="z" && m.std) v = m.aV + (usd-m.pA)/m.std;
+      else if(m.mode==="nupl"){ const mv = m.aV*(usd/m.pA); if(mv>0) v = 1-1/mv; }
+      if(v===null || !isFinite(v)) return;
+      const last = ds.data[ds.data.length-1];
+      if(Array.isArray(last)) last[1]=v; else if(last && typeof last==="object") last.y=v;
+      ch.update("none");
+    }catch(e){}
+  });
+}
+
 function kstHM(ms){
   const d=new Date(ms + 9*3600*1000), p=n=>String(n).padStart(2,"0");
   return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
-function makeCard(ind, grpEl){
+/* ------------------------------------------------------------------ */
+/* 카드별 가이드 — 무슨 지표 · 언제 보나 · 고점/저점 영역                   */
+/*   zone: 배지(실시간 값)가 어느 영역인지 → hot/cold/mid 칩으로 표시       */
+/*   dir:"lowhot" 이면 값이 '낮을수록' 고점 영역 (손실주소·고래 순매도 등) */
+/* ------------------------------------------------------------------ */
+const GUIDES = {
+  kimchi: {
+    use:"국내 수급이 해외보다 과열인지(프리미엄), 투매인지(역프)를 볼 때.",
+    hot:"+5~8% 이상 — 국내 과열, 단기 고점이 자주 나온 구간",
+    cold:"0% 이하(역프) — 한국 투매·바닥권 신호",
+    zone:{hot:5, cold:0}},
+  halfyear: {
+    use:"반기 단위 큰 흐름과 연속 상승/하락 횟수로 사이클 위치를 볼 때.",
+    hot:"반기 수익률 +80% 이상 · 3반기 연속 상승",
+    cold:"반기 -25% 이하 · 연속 하락",
+    zone:{hot:80, cold:-25}},
+  monthly_rsi: {
+    use:"월봉 RSI로 과매수·과매도를 판단할 때. 사이클 고점·저점 판별에 가장 기본.",
+    hot:"RSI 70~85+ (과매수)",
+    cold:"RSI 35 이하 (과매도·바닥권)",
+    zone:{hot:70, cold:35}},
+  fng: {
+    use:"군중 심리가 극단으로 쏠렸는지 역발상으로 볼 때.",
+    hot:"75~90+ (탐욕·극단 탐욕)",
+    cold:"20 이하 (공포·극단 공포)",
+    zone:{hot:75, cold:20}},
+  monthly_bb: {
+    use:"월봉 종가가 통계적 상·하단(±2σ)을 벗어났는지 볼 때.",
+    hot:"상단(+2σ) 터치·돌파",
+    cold:"하단(-2σ) 근접·이탈(상단 대비 -45% 이하)",
+    zone:{hot:0, cold:-45}},
+  cycles: {
+    use:"역대 사이클의 저점→고점 기간·상승률과 이번 고점 대비 낙폭을 볼 때.",
+    hot:"이번 고점 대비 -8% 이내 (신고가권)",
+    cold:"고점 대비 -70~-85% (역대 저점 낙폭)",
+    zone:{hot:-8, cold:-72}},
+  ma25_macd: {
+    use:"25주선 위/아래와 MACD 방향으로 중기 추세 전환을 볼 때.",
+    hot:"25주선 +40% 이상 & MACD 고점 후 축소",
+    cold:"25주선 -20% 이하 & MACD 바닥 반전",
+    zone:{hot:40, cold:-20}},
+  ma200_240: {
+    use:"200·240주선(장기 바닥선)과의 거리로 사이클 바닥을 볼 때.",
+    hot:"200주선 +150% 이상 (과열)",
+    cold:"200주선 이하(0% 이하) — 역대 바닥권",
+    zone:{hot:150, cold:0}},
+  hashribbons: {
+    use:"채굴자 항복(해시레이트 급감 후 회복) 신호를 볼 때.",
+    hot:"해시율 신고가 후 상승 둔화 · 채굴자 분산 국면",
+    cold:"해시리본 BUY(30일<60일 후 회복) = 항복 통과"},
+  rainbow: {
+    use:"로그 회귀 밴드에서 가격이 어느 밴드(최하단~버블)에 있는지 볼 때.",
+    hot:"과열~버블 밴드 (적정가 +100% 이상)",
+    cold:"최하단~저평가 밴드 (적정가 -50% 이하)",
+    zone:{hot:100, cold:-50}},
+  monthly_rsi_85: {
+    use:"월간 RSI 85/45 기준선으로 사이클 고점·저점을 볼 때.",
+    hot:"RSI 85+ (역대 고점 신호)",
+    cold:"RSI 45 이하 (사이클 저점권)",
+    zone:{hot:85, cold:45}},
+  valuations: {
+    use:"2026~2027 적정가 밴드 대비 현재가가 어디쯤인지 볼 때.",
+    hot:"적정가 +100% 이상 (고평가 밴드)",
+    cold:"적정가 -50% 이하 (극저평가 밴드)",
+    zone:{hot:100, cold:-50}},
+  mvrv: {
+    use:"시총이 실현원가 대비 얼마나 부풀었는지. 사이클 고저 판단의 기본 지표.",
+    hot:"MVRV 3.0~3.7+ (과열·분산)",
+    cold:"MVRV 1.0 이하 (실현가격 아래·바닥)",
+    zone:{hot:3.0, cold:1.0}},
+  mvrv_z: {
+    use:"MVRV를 표준편차로 정규화해 과열·침체 강도를 볼 때.",
+    hot:"6.0~7.0+ (역대 고점)",
+    cold:"0 이하 (바닥권)",
+    zone:{hot:6.0, cold:0}},
+  realized: {
+    use:"전체 보유자 평균 취득원가(실현가격) 위/아래로 손익 구간을 볼 때.",
+    hot:"실현가격 +200% 이상 (3배)",
+    cold:"실현가격 이하 (0% 이하)",
+    zone:{hot:200, cold:0}},
+  addr_loss: {
+    use:"손실 상태 주소 비율로 투매·항복 정도를 볼 때.",
+    hot:"0~5% (거의 전원 이익 = 과열)",
+    cold:"55% 이상 (항복 구간)",
+    zone:{hot:6, cold:55, dir:"lowhot"}},
+  supply_pl: {
+    use:"이익 구간 공급 비율로 시장 전체의 평가손익 상태를 볼 때.",
+    hot:"이익 공급 90% 이상",
+    cold:"이익 공급 50% 이하 (손실 우위)",
+    zone:{hot:90, cold:50}},
+  nupl: {
+    use:"시장 전체 미실현손익으로 심리 단계(항복~탐욕)를 볼 때.",
+    hot:"0.75+ (탐욕·행복감)",
+    cold:"0 이하 (항복)",
+    zone:{hot:0.75, cold:0}},
+  hodl: {
+    use:"1주~1개월 단기 보유 비중으로 단기 투기 열기를 볼 때.",
+    hot:"12% 이상 (단기 물량 급증)",
+    cold:"3% 이하 (단기 물량 소진)",
+    zone:{hot:12, cold:3}},
+  etf: {
+    use:"미국 현물 ETF 자금 유입/유출로 기관 수요를 볼 때.",
+    hot:"주간 +30억$ 이상 순유입",
+    cold:"주간 -20억$ 이상 순유출",
+    zone:{hot:3000, cold:-2000}},
+  whale: {
+    use:"100만~1000만$ 대형 체결의 순매수/순매도로 고래 수급을 볼 때.",
+    hot:"고래 순매도 전환 (-3억$ 이하)",
+    cold:"고래 순매수 전환 (+3억$ 이상)",
+    zone:{hot:-300, cold:300, dir:"lowhot"}},
+  macro: {
+    use:"BTC·S&P·CPI·기준금리로 유동성 환경(위험선호)을 볼 때.",
+    hot:"CPI 재가속 · 금리 인상/고금리 장기화",
+    cold:"금리 인하 · CPI 둔화 (유동성 확대)"},
+  us10y: {
+    use:"미 10년물 금리로 할인율·위험자산 압박을 볼 때.",
+    hot:"5.0% 이상 (위험자산 압박)",
+    cold:"3.5% 이하 · 하락 전환 (우호적)",
+    zone:{hot:5.0, cold:3.5}},
+  dxy: {
+    use:"달러 강세/약세로 BTC에 역풍인지 순풍인지 볼 때.",
+    hot:"105~110+ (강달러 = 역풍)",
+    cold:"95 이하 (약달러 = 순풍)",
+    zone:{hot:105, cold:95}},
+  gold: {
+    use:"금 수요로 위험회피·대체자산 선호를 볼 때.",
+    hot:"신고가권 (52주 고점 -5% 이내) · 과열",
+    cold:"52주 저점 근처 · 고점 대비 -20% 조정",
+    zone:{hot:4800, cold:3650}},
+  tv_bitstamp: {
+    use:"BTC 원차트에서 EMA8·BMSB(20주 SMA/21주 EMA)와의 위치로 추세를 볼 때.",
+    hot:"BMSB 상단 위 이탈 후 재진입 · RSI 과매수",
+    cold:"주봉 종가 BMSB 하단 이탈 (약세장 신호)"},
+};
+function badgeNum(key){
+  const el = document.getElementById("b2-"+key);
+  if(!el) return null;
+  const m = String(el.textContent||"").replace(/,/g,"").match(/-?\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+function zoneKind(g, v){
+  if(!g || !g.zone || v===null || v===undefined || isNaN(v)) return null;
+  const z=g.zone;
+  if(z.dir==="lowhot"){ if(v<=z.hot) return "hot"; if(v>=z.cold) return "cold"; }
+  else { if(v>=z.hot) return "hot"; if(v<=z.cold) return "cold"; }
+  return "mid";
+}
+function updateGuideZones(){
+  Object.keys(GUIDES).forEach(k=>{
+    const el = document.getElementById("gz-"+k);
+    if(!el) return;
+    const g = GUIDES[k];
+    const v = (g.zone && g.zone.src==="derived") ? LIVE.derived[g.zone.k] : badgeNum(k);
+    const kind = zoneKind(g, v);
+    if(kind){
+      el.className = "gzone "+kind;
+      el.textContent = kind==="hot" ? "현재 · 🔴 고점권" : (kind==="cold" ? "현재 · 🟢 저점권" : "현재 · 🟡 중립권");
+    } else {
+      const b1=document.getElementById("b1-"+k), b2=document.getElementById("b2-"+k);
+      const txt = (((b1&&b1.textContent)||"")+" "+((b2&&b2.textContent)||"")).replace(/\s+/g," ").trim();
+      el.className = "gzone";
+      el.textContent = txt ? ("현재 · "+txt).slice(0,30) : "현재 · 복합 지표";
+    }
+  });
+}
+
+function makeCard(ind, grpEl, num){
   const card = document.createElement("div");
   card.className = "card" + (WIDE.has(ind.key)?" wide":"" );
   card.id = "card-"+ind.key;
@@ -1020,7 +1444,7 @@ function makeCard(ind, grpEl){
   head.className="chead";
   head.innerHTML = `
     <div>
-      <div class="ctitle"><span class="num">${ind.num||("#"+ind.id)}</span>${ind.title}
+      <div class="ctitle"><span class="num" title="화면 순서">#${num||ind.num||ind.id}</span>${ind.title}
         <span class="statuspill s-${st}" title="정확도 구분">${STATUS_LABEL[st]||st}</span><span class="lv ${tier==="calc"?"calc":(tier==="daily"?"daily":"")}" id="lv-${ind.key}" title="${why}">${LIVE_TIER_LABEL[tier]}</span></div>
       <div class="cdesc">${ind.desc||""}</div>
     </div>
@@ -1035,6 +1459,21 @@ function makeCard(ind, grpEl){
     const s=document.createElement("div"); s.className="stats";
     s.innerHTML = ind.stats.map((x,i)=>`<div data-stat="${i}">${x.label}<b class="sv">${x.value??"-"}</b><span class="ss">${x.sub||""}</span></div>`).join("");
     card.appendChild(s);
+  }
+
+  /* ---- 지표 가이드: 언제 보나 + 고점/저점 영역 (모든 카드) ---- */
+  const gd0 = Object.assign({}, GUIDES[ind.key]||{}, ind.guide||{});
+  if(gd0 && (gd0.use || gd0.hot || gd0.cold)){
+    const gd = document.createElement("div"); gd.className="guide";
+    gd.innerHTML = `<div class="ghead">`+
+        `<span class="gtxt"><b>언제 보나</b> ${gd0.use||""}</span>`+
+        `<span class="gzone" id="gz-${ind.key}">현재 계산 중</span>`+
+      `</div>`+
+      `<div class="ggrid">`+
+        `<div class="gbox hot"><div class="gh">🔴 고점 · 과열/매도 참고</div><div class="gt">${gd0.hot||"-"}</div></div>`+
+        `<div class="gbox cold"><div class="gh">🟢 저점 · 침체/분할매수 참고</div><div class="gt">${gd0.cold||"-"}</div></div>`+
+      `</div>`;
+    card.appendChild(gd);
   }
 
   /* ---- 표 형태 ---- */
@@ -1057,17 +1496,18 @@ function makeCard(ind, grpEl){
        · 아래 계산 차트 4개는 위 '기간별 조회' 바를 따른다            */
     const cap = document.createElement("div"); cap.className="tvcap";
     cap.innerHTML = `<span>TradingView · <b>FOREXCOM:SPXUSD</b> · S&P 500 지수</span>`+
-      `<span style="margin-left:auto">위젯 자체 툴바/기간 사용</span>`;
+      `<span style="margin-left:auto">기간별 조회 연동 · <b id="tviv-macro">D · 1일봉</b></span>`;
     const tvBox = document.createElement("div"); tvBox.className="tvbox small";
     card.appendChild(tvBox); card.appendChild(cap);
-    mountTV(tvBox, {symbol:"FOREXCOM:SPXUSD", interval:"D", lazy:true});
+    const spxTV = mountTV(tvBox, {symbol:"FOREXCOM:SPXUSD", interval:tvIntervalFor(GPERIOD, "FOREXCOM:SPXUSD"), lazy:true});
+    TV_PERIODS.push({rec:spxTV, label:cap.querySelector("#tviv-macro")});
 
     const ctr = document.createElement("div"); ctr.className="controls";
     ctr.innerHTML = `<span class="perlabel" id="pl-${ind.key}">기간별 조회 · ${PERIOD_LABEL[GPERIOD]}</span>`;
     card.appendChild(ctr);
     PLABEL[ind.key] = ctr.querySelector(`#pl-${ind.key}`);
     const cap2 = document.createElement("div"); cap2.className="tvcap";
-    cap2.innerHTML = `<span>계산 차트 · <b>기간별 조회</b> 적용 (아래)</span>`;
+    cap2.innerHTML = `<span>계산 차트 · <b>기간별 조회</b> 적용 (위)</span>`;
     card.appendChild(cap2);
 
     let local=[];
@@ -1080,7 +1520,13 @@ function makeCard(ind, grpEl){
         if(!c) return;
         const days = (PERIOD_DAYS[GPERIOD]!=null ? PERIOD_DAYS[GPERIOD] : 0);
         const refEnd = lastStamp((sub.line||[])[0] && (sub.line[0].data||[]));
-        const sliced = sliceByPeriod((sub.line||[]).map(d=>d.data), days, refEnd);
+        const rawSub = (sub.line||[]).map(d=>d.data);
+        let sliced = sliceByPeriod(rawSub, days, refEnd);
+        const dens = (days===1||days===7) ? denseSeriesSet(ind, days, rawSub) : null;
+        if(dens) sliced = dens.series;
+        if(dens && i===0 && PLABEL[ind.key]){
+          PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]} · BTC ${days===1?"15분봉":"1시간봉"} 연동 근사`;
+        }
         const series = (sub.line||[]).map((d,k)=>Object.assign({}, d, {data:sliced[k]}));
         const opt = baseOptions({chart:{refs:sub.refs||[]}}, spanOf(series), sub.log);
         opt.plugins.legend.display=false;
@@ -1091,6 +1537,8 @@ function makeCard(ind, grpEl){
         const ch=new Chart(c,{type:"line",data:{datasets:ds},options:opt});
         ch.$hl={ds:0, key:ind.key+"-"+i, live:(i===0?"usd":null), unit:(i>=2?"%":"")};
         ch.draw();
+        for(let j=DENSE_CHARTS.length-1;j>=0;j--){ if(DENSE_CHARTS[j].chart && DENSE_CHARTS[j].chart.canvas===c) DENSE_CHARTS.splice(j,1); }
+        if(dens && dens.meta[0] && dens.meta[0].mode==="ratio" && i===0) DENSE_CHARTS.push({chart:ch, di:0, meta:dens.meta[0]});
         local.push(ch); CHARTS.push(ch);
       });
     };
@@ -1103,11 +1551,15 @@ function makeCard(ind, grpEl){
       cvs.push(c);
       box.appendChild(c); card.appendChild(box);
     });
+    /* 기간별 조회 바가 이 카드를 다시 그릴 수 있게 등록한다 */
     draw();
     REDRAW[ind.key] = draw;
+    const denseSub = ()=>{ const d=PERIOD_DAYS[GPERIOD]; if(d===1||d===7) draw(); };
+    INTRADAY.subs.push(denseSub);
+    UPBIT.subs.push(denseSub);
   } else if(ind.chart && ind.chart.type==="tv"){
     /* ================================================================
-       #26 대표 카드 — TradingView Advanced Chart (BITSTAMP:BTCUSD)
+       #1 대표 카드 — TradingView Advanced Chart (BITSTAMP:BTCUSD)
          · 카드 안 '봉 단위' 바(1분봉~달봉 7종)가 위젯 interval 을 바꾼다
          · 위젯 아래: 같은 봉의 Bitstamp 실시간 캔들 + 고저점 캘아웃
          · 헤더 배지·통계는 체결 스트림/15초 폴링으로 계속 갱신된다
@@ -1118,19 +1570,13 @@ function makeCard(ind, grpEl){
     const weeklyRaw = ind.chart.weekly || [];
     const monthlyRaw = tvMonthly(raw);
     const seriesOf = (bar)=> bar==="1W" ? weeklyRaw : (bar==="1M" ? monthlyRaw : raw);
-    const state = {bar:"1d", log:!!ind.chart.log};
+    const state = {bar:GBAR, log:(GBARLOG||!!ind.chart.log)};
     const cur = {chart:null, emaPrev:null, prevClose:null, mode:"d", tf:null, barMs:ONE_DAY,
                  refresh:()=>{ if(cur.mode==="tf" && cur.tf) tfFetch(cur.tf, true); }};
     const statsEl = card.querySelector(".stats");
     const stats0 = statsEl ? statsEl.innerHTML : null;
 
-    /* 봉 단위 바 — 이 카드에만 있는 컨트롤 */
-    const ctr = document.createElement("div"); ctr.className="chipbar";
-    ctr.innerHTML = `<span class="cl">봉 단위</span><span class="csub">대표 차트 전용 · 7종</span>` +
-      BAR_UNITS.map(([k,l])=>`<button class="btn${k===state.bar?" on":""}" data-bar="${k}">${l}</button>`).join("") +
-      `<button class="btn${state.log?" on":""}" data-log="1">로그축</button>` +
-      `<span class="perlabel" id="tfnote-${ind.key}"></span>`;
-    card.appendChild(ctr);
+    /* 봉 단위(1분봉~달봉)는 카드 안이 아니라 위 '봉 단위 (BTC 대표)' 글로벌 바가 조작한다 */
 
     /* TradingView 위젯 */
     const tvBox = document.createElement("div"); tvBox.className="tvbox";
@@ -1139,7 +1585,7 @@ function makeCard(ind, grpEl){
     tvCap.innerHTML = `<span>TradingView · <b>BITSTAMP:BTCUSD</b> · 위젯 자체 데이터/툴바</span>`+
       `<span style="margin-left:auto">interval <b id="tvi-${ind.key}">D · 1일봉</b></span>`;
     card.appendChild(tvCap);
-    const tvc = mountTV(tvBox, {symbol:"BITSTAMP:BTCUSD", interval:"D"});
+    const tvc = mountTV(tvBox, {symbol:"BITSTAMP:BTCUSD", interval:TV_INTERVAL[GBAR]});
 
     /* 실시간 캔들(체결 스트림) + 고저점 캘아웃 */
     const cap2 = document.createElement("div"); cap2.className="tvcap";
@@ -1147,6 +1593,9 @@ function makeCard(ind, grpEl){
     card.appendChild(cap2);
     const box = document.createElement("div"); box.className="chartbox hero";
     const cv = document.createElement("canvas"); cv.id="cv-"+ind.key; box.appendChild(cv); card.appendChild(box);
+    const noteRow = document.createElement("div"); noteRow.className="tvcap";
+    noteRow.innerHTML = `<span id="tfnote-${ind.key}"></span>`;
+    card.appendChild(noteRow);
 
     const draw = ()=>{
       if(cur.chart){
@@ -1278,23 +1727,15 @@ function makeCard(ind, grpEl){
         `${tag} 대비 ${curPx-ref>=0?"+":""}${fmtNum(curPx-ref,2)} (${((curPx/ref-1)*100).toFixed(2)}%)`, null, 0);
     };
     draw();
-    ctr.querySelectorAll("[data-bar]").forEach(btn=>{
-      btn.onclick=()=>{
-        ctr.querySelectorAll("[data-bar]").forEach(b=>b.classList.remove("on"));
-        btn.classList.add("on");
-        state.bar = btn.dataset.bar;
-        const iv = TV_INTERVAL[state.bar];
-        tvc.setInterval(iv);
-        const ivEl = document.getElementById("tvi-"+ind.key);
-        if(ivEl) ivEl.textContent = `${iv} · ${BAR_LABEL[state.bar]}`;
-        if(tvCap) tvCap.querySelector("span").innerHTML =
-          `TradingView · <b>BITSTAMP:BTCUSD</b> · 위젯 자체 데이터/툴바`;
-        draw();
-      };
-    });
-    ctr.querySelectorAll("[data-log]").forEach(btn=>{
-      btn.onclick=()=>{ btn.classList.toggle("on"); state.log=btn.classList.contains("on"); draw(); };
-    });
+    /* 글로벌 '봉 단위' 바가 이 카드에 적용되는 통로 */
+    BARBAR_APPLY.fn = (bar, logOn)=>{
+      state.bar = bar; state.log = !!logOn;
+      const iv = TV_INTERVAL[bar];
+      try{ tvc.setInterval(iv); }catch(e){}
+      const ivEl = document.getElementById("tvi-"+ind.key);
+      if(ivEl) ivEl.textContent = `${iv} · ${BAR_LABEL[bar]}`;
+      draw();
+    };
     /* 분·시간봉을 새로 받아 오면 보고 있는 봉이 그 주기일 때만 다시 그린다 */
     INTRADAY.subs.push(()=>{ if(cur.mode==="tf") draw(); });
     TV_CARDS.push({apply:(usd)=>tvApplyLive(ind.key, cur, Math.round(usd*100)/100),
@@ -1322,12 +1763,14 @@ function makeCard(ind, grpEl){
     if(TV_PANEL){
       const cap = document.createElement("div"); cap.className="tvcap";
       cap.innerHTML = `<span>TradingView · <b>${TV_PANEL.symbol}</b> · ${TV_PANEL.title}</span>`+
-        `<span style="margin-left:auto">위젯 자체 툴바/기간 사용</span>`;
+        `<span style="margin-left:auto">기간별 조회 연동 · <b id="tviv-${ind.key}">D · 1일봉</b></span>`;
       const tvBox = document.createElement("div"); tvBox.className="tvbox small";
       card.appendChild(tvBox); card.appendChild(cap);
-      mountTV(tvBox, {symbol:TV_PANEL.symbol, interval:"D", lazy:true, hideVolume:!!TV_PANEL.hideVolume});
+      const rec = mountTV(tvBox, {symbol:TV_PANEL.symbol, interval:tvIntervalFor(GPERIOD, TV_PANEL.symbol),
+                                  lazy:true, hideVolume:!!TV_PANEL.hideVolume});
+      TV_PERIODS.push({rec, label:cap.querySelector(`#tviv-${ind.key}`)});
       const cap2 = document.createElement("div"); cap2.className="tvcap";
-      cap2.innerHTML = `<span>계산 차트 · <b>기간별 조회</b> 적용 (아래)</span>`;
+      cap2.innerHTML = `<span>계산 차트 · <b>기간별 조회</b> 적용 (위)</span>`;
       card.appendChild(cap2);
     }
     card.appendChild(ctr);
@@ -1350,7 +1793,14 @@ function makeCard(ind, grpEl){
 
       /* --- 캔들 차트 --- */
       if(ind.chart.candles){
-        const cds = sliceByPeriod([ind.chart.candles], periodDays())[0];
+        const days = periodDays();
+        let cds = sliceByPeriod([ind.chart.candles], days)[0];
+        const denseCd = (days===1||days===7) ? denseCandles(ind, days, ind.chart.candles) : null;
+        if(denseCd && denseCd.length>8) cds = denseCd;
+        if(PLABEL[ind.key]){
+          PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]}`
+            + (denseCd ? ` · ${days===1?"15분봉":"1시간봉"} 연동 근사` : "");
+        }
         const span = cds.length>1 ? (cds[cds.length-1][0]-cds[0][0])/ONE_DAY : 30;
         const opts = baseOptions({chart:{}}, Math.max(span,30), state.log);
         const gap = cds.length>1 ? (cds[cds.length-1][0]-cds[0][0])/(cds.length-1) : 30*ONE_DAY;
@@ -1358,6 +1808,8 @@ function makeCard(ind, grpEl){
         opts.scales.x.min = cds[0][0]-pad; opts.scales.x.max = cds[cds.length-1][0]+pad;
         opts.scales.x.ticks.callback = (v)=>{
           const d=new Date(v); const y=String(d.getUTCFullYear()).slice(2);
+          if(denseCd) return span<=2 ? `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,"0")}:00`
+                                     : `${d.getUTCMonth()+1}/${d.getUTCDate()}`;
           return `${y}${d.getUTCMonth()<6?"H1":"H2"}`;
         };
         const lo = cds.length? Math.min(...cds.map(c=>c[3])) : 1,
@@ -1396,9 +1848,23 @@ function makeCard(ind, grpEl){
       const sliced = sliceByPeriod(
         lineRaw.map(d=>d.data).concat(line2Raw.map(d=>d.data), bandRaw.map(b=>b.data)),
         periodDays(), isFinite(refEnd)? refEnd : null);
-      const ds = lineRaw.map((d,i)=>({...d, data:sliced[i]}));
-      const ds2raw = line2Raw.map((d,i)=>({...d, data:sliced[lineRaw.length+i]}));
-      const bandData = bandRaw.map((b,i)=>({...b, data:sliced[lineRaw.length+line2Raw.length+i]}));
+      /* 1일·1주일: BTC 분·시간봉을 붙여 촘촘하게 다시 그린다 (실패하면 일간 그대로) */
+      const lineDays = periodDays();
+      const rawAll = lineRaw.map(d=>d.data).concat(line2Raw.map(d=>d.data), bandRaw.map(b=>b.data));
+      let dense = (lineDays===1||lineDays===7) ? denseSeriesSet(ind, lineDays, rawAll) : null;
+      if(dense) sliced.splice(0, sliced.length, ...dense.series);
+      if(PLABEL[ind.key]){
+        PLABEL[ind.key].textContent = `기간별 조회 · ${PERIOD_LABEL[GPERIOD]}`
+          + (dense ? ` · ${dense.feed.tf==="15m"?"15분봉":"1시간봉"} 연동 근사` : "");
+      }
+      /* 이전 그림의 실시간 곡선 등록을 걷어낸다 */
+      for(let i=DENSE_CHARTS.length-1;i>=0;i--){
+        const cc = DENSE_CHARTS[i].chart && DENSE_CHARTS[i].chart.canvas;
+        if(cc===cv || (cv2 && cc===cv2)) DENSE_CHARTS.splice(i,1);
+      }
+        const ds = lineRaw.map((d,i)=>({...d, data:sliced[i]}));
+        const ds2raw = line2Raw.map((d,i)=>({...d, data:sliced[lineRaw.length+i]}));
+        const bandData = bandRaw.map((b,i)=>({...b, data:sliced[lineRaw.length+line2Raw.length+i]}));
       const span = ds.length? spanOf(ds) : 365;
       const opts = baseOptions(ind, span, state.log);
       /* 1일처럼 아주 짧은 구간은 축 범위를 데이터 끝에 맞춰 빈 눈금이 보이지 않게 */
@@ -1450,6 +1916,9 @@ function makeCard(ind, grpEl){
         const c1=new Chart(cv, {type:"line", data:{datasets: bandSets.concat([price])}, options:opts});
         c1.$hl={ds:bandSets.length, key:ind.key, live:"usd", unit:(ind.chart.unit||"").trim()};
         c1.draw();
+        if(dense) dense.meta.forEach((m,i)=>{
+          if(m && (m.mode==="ratio"||m.mode==="z"||m.mode==="nupl")) DENSE_CHARTS.push({chart:c1, di:bandSets.length+i, meta:m});
+        });
         local.push(c1); CHARTS.push(c1);
       } else {
         const c1=new Chart(cv, {type:"line", data:{datasets}, options:opts});
@@ -1460,6 +1929,9 @@ function makeCard(ind, grpEl){
         else if(HL_LIVE_KEY[ind.key]) hlLive=HL_LIVE_KEY[ind.key];
         c1.$hl={ds:(ind.key==="realized"?1:0), key:ind.key, live:hlLive, unit:(ind.chart.unit||"").trim()};
         c1.draw();
+        if(dense) dense.meta.forEach((m,i)=>{
+          if(m && (m.mode==="ratio"||m.mode==="z"||m.mode==="nupl")) DENSE_CHARTS.push({chart:c1, di:i, meta:m});
+        });
         local.push(c1); CHARTS.push(c1);
       }
 
@@ -1492,6 +1964,10 @@ function makeCard(ind, grpEl){
     });
     /* 기간별 조회 바가 이 카드를 다시 그릴 수 있게 등록한다 */
     REDRAW[ind.key] = draw;
+    /* BTC 분·시간봉(또는 업비트 분봉)이 새로 도착하면 1일·1주일 곡선만 다시 그린다 */
+    const denseSub = ()=>{ const d=PERIOD_DAYS[GPERIOD]; if(d===1||d===7) draw(); };
+    INTRADAY.subs.push(denseSub);
+    UPBIT.subs.push(denseSub);
   }
 
   const foot=document.createElement("div"); foot.className="foot";
@@ -1516,13 +1992,16 @@ function render(){
   CHARTS.forEach(c=>{ try{c.destroy();}catch(e){} });
   CHARTS.length = 0;
   LIVE_CANDLES.length = 0;
+  DENSE_CHARTS.length = 0;
   TV_CARDS.length = 0;
   INTRADAY.subs.length = 0;
   INTRADAY.tfs = {};
   TVW.list.length = 0;
+  TV_PERIODS.length = 0;
+  BARBAR_APPLY.fn = null;
   Object.keys(REDRAW).forEach(k=>delete REDRAW[k]);
   Object.keys(PLABEL).forEach(k=>delete PLABEL[k]);
-  buildPeriodBar();
+  buildControlBars();
   const meta = DATA.meta||{};
   document.getElementById("subline").innerHTML =
     `갱신 <b>${meta.generated_at_kst||"-"}</b> · 가격 기준일 ${meta.price_asof||"-"} · 지표 ${meta.indicator_count||0}개 · ` +
@@ -1549,10 +2028,11 @@ function render(){
 
   const byId = {}; (DATA.indicators||[]).forEach(i=>byId[i.id]=i);
   const sec = document.getElementById("sections"); sec.innerHTML="";
+  let seq = 0;   /* 화면 순서 그대로 #1~#26 */
   GROUPS.forEach(g=>{
     const h=document.createElement("div"); h.className="group-title"; h.textContent=g.title; sec.appendChild(h);
     const grid=document.createElement("div"); grid.className="grid"+(g.grid?" "+g.grid:""); sec.appendChild(grid);
-    g.ids.forEach(id=>{ const ind=byId[id]; if(ind) makeCard(ind, grid); });
+    g.ids.forEach(id=>{ const ind=byId[id]; if(ind){ seq++; makeCard(ind, grid, seq); } });
   });
 
   const src=document.getElementById("srcs");
@@ -1563,6 +2043,7 @@ function render(){
 
   /* 계산 기준값(data.json)을 다시 잡고, 이미 받아 둔 실시간 값이 있으면 다시 입힌다 */
   BASE = computeBase();
+  updateGuideZones();
   if(LIVE.state) applyLiveSnapshot();
 }
 
@@ -2103,6 +2584,7 @@ function applyLiveSnapshot(){
 
   /* 13) 차트 최고·최저 캘아웃의 현재값(실시간가)도 함께 갱신 */
   tvLiveUpdate(usd);
+  refreshDenseLive(usd);
   refreshHLCallouts();
 }
 

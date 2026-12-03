@@ -2246,7 +2246,7 @@ def ind_tv_bitstamp(ctx):
     return {
         "id": 26, "key": "tv_bitstamp", "num": "TOP",
         "title": "BTC · Bitstamp BTC/USD",
-        "desc": "TradingView 위젯(BITSTAMP:BTCUSD) 실시간 차트 — 카드 안 '봉 단위' 7종(1분봉·15분봉·1시간봉·4시간봉·1일봉·주봉·달봉)으로 위젯 interval 을 바꾸고, 아래에 Bitstamp 체결 스트림 실시간 캔들 + 고저점 캘아웃",
+        "desc": "TradingView 위젯(BITSTAMP:BTCUSD) 실시간 차트 — 위 컨트롤 아래줄 '봉 단위 (BTC 대표)' 7종(1분봉·15분봉·1시간봉·4시간봉·1일봉·주봉·달봉)으로 위젯 interval 을 바꾸고, 아래에 Bitstamp 체결 스트림 실시간 캔들 + 고저점 캘아웃",
         "status": "direct",
         "source": "TradingView Advanced Chart 위젯(BITSTAMP:BTCUSD) + Bitstamp 공개 OHLC API (api/v2/ohlc/btcusd, 일봉 UTC) + Bitstamp 체결 스트림(WebSocket)",
         "as_of": ms_to_day(last[0]),
@@ -2257,7 +2257,7 @@ def ind_tv_bitstamp(ctx):
                   "candles_tf": candles_tf, "tf_meta": tf_meta,
                   "weekly": weeklies},
         "note": ("대표 카드는 실제 TradingView Advanced Chart 위젯(BITSTAMP:BTCUSD)을 임베드했고, "
-                 "카드 안의 '봉 단위' 바(1분봉·15분봉·1시간봉·4시간봉·1일봉·주봉·달봉)가 위젯 interval(1·15·60·240·D·W·M)을 바꿉니다. "
+                 "위 컨트롤 아래줄의 '봉 단위 (BTC 대표)' 바(1분봉·15분봉·1시간봉·4시간봉·1일봉·주봉·달봉)가 위젯 interval(1·15·60·240·D·W·M)을 바꿉니다. "
                  f"위젯은 TradingView 자체 실시간 데이터로 움직이고, 그 아래 캔버스는 Bitstamp 1일봉 {len(candles):,}개"
                  f"({ms_to_day(candles[0][0])}~{ms_to_day(last[0])})와 분·시간봉·주봉·달봉을 같은 봉으로 그린 "
                  "우리 계산 차트입니다(EMA(8), 주봉 Bull Market Support Band 20SMA·21EMA, 고저점 캘아웃). "
@@ -2346,6 +2346,97 @@ SOURCES = [
 ]
 
 
+# 카드별 가이드 — 무슨 지표·언제 보나·고점/저점 영역.
+# index.html 의 GUIDES 와 같은 내용을 data.json 에도 실어, 매일 06:25 자동 갱신이
+# 설명·기준선을 덮어쓰지 않게 한다(프론트는 ind.guide 가 없을 때만 자체 사전을 쓴다).
+GUIDE = {
+    "kimchi": {"use": "국내 수급이 해외보다 과열인지(프리미엄), 투매인지(역프)를 볼 때.",
+               "hot": "+5~8% 이상 — 국내 과열, 단기 고점이 자주 나온 구간",
+               "cold": "0% 이하(역프) — 한국 투매·바닥권 신호", "zone": {"hot": 5, "cold": 0}},
+    "halfyear": {"use": "반기 단위 큰 흐름과 연속 상승/하락 횟수로 사이클 위치를 볼 때.",
+                 "hot": "반기 수익률 +80% 이상 · 3반기 연속 상승",
+                 "cold": "반기 -25% 이하 · 연속 하락", "zone": {"hot": 80, "cold": -25}},
+    "monthly_rsi": {"use": "월봉 RSI로 과매수·과매도를 판단할 때. 사이클 고점·저점 판별에 가장 기본.",
+                    "hot": "RSI 70~85+ (과매수)", "cold": "RSI 35 이하 (과매도·바닥권)",
+                    "zone": {"hot": 70, "cold": 35}},
+    "fng": {"use": "군중 심리가 극단으로 쏠렸는지 역발상으로 볼 때.",
+            "hot": "75~90+ (탐욕·극단 탐욕)", "cold": "20 이하 (공포·극단 공포)",
+            "zone": {"hot": 75, "cold": 20}},
+    "monthly_bb": {"use": "월봉 종가가 통계적 상·하단(±2σ)을 벗어났는지 볼 때.",
+                   "hot": "상단(+2σ) 터치·돌파", "cold": "하단(-2σ) 근접·이탈(상단 대비 -45% 이하)",
+                   "zone": {"hot": 0, "cold": -45}},
+    "cycles": {"use": "역대 사이클의 저점→고점 기간·상승률과 이번 고점 대비 낙폭을 볼 때.",
+               "hot": "이번 고점 대비 -8% 이내 (신고가권)", "cold": "고점 대비 -70~-85% (역대 저점 낙폭)",
+               "zone": {"hot": -8, "cold": -72}},
+    "ma25_macd": {"use": "25주선 위/아래와 MACD 방향으로 중기 추세 전환을 볼 때.",
+                  "hot": "25주선 +40% 이상 & MACD 고점 후 축소", "cold": "25주선 -20% 이하 & MACD 바닥 반전",
+                  "zone": {"hot": 40, "cold": -20}},
+    "ma200_240": {"use": "200·240주선(장기 바닥선)과의 거리로 사이클 바닥을 볼 때.",
+                  "hot": "200주선 +150% 이상 (과열)", "cold": "200주선 이하(0% 이하) — 역대 바닥권",
+                  "zone": {"hot": 150, "cold": 0}},
+    "hashribbons": {"use": "채굴자 항복(해시레이트 급감 후 회복) 신호를 볼 때.",
+                    "hot": "해시율 신고가 후 상승 둔화 · 채굴자 분산 국면",
+                    "cold": "해시리본 BUY(30일<60일 후 회복) = 항복 통과"},
+    "rainbow": {"use": "로그 회귀 밴드에서 가격이 어느 밴드(최하단~버블)에 있는지 볼 때.",
+                "hot": "과열~버블 밴드 (적정가 +100% 이상)", "cold": "최하단~저평가 밴드 (적정가 -50% 이하)",
+                "zone": {"hot": 100, "cold": -50}},
+    "monthly_rsi_85": {"use": "월간 RSI 85/45 기준선으로 사이클 고점·저점을 볼 때.",
+                       "hot": "RSI 85+ (역대 고점 신호)", "cold": "RSI 45 이하 (사이클 저점권)",
+                       "zone": {"hot": 85, "cold": 45}},
+    "valuations": {"use": "2026~2027 적정가 밴드 대비 현재가가 어디쯤인지 볼 때.",
+                   "hot": "적정가 +100% 이상 (고평가 밴드)", "cold": "적정가 -50% 이하 (극저평가 밴드)",
+                   "zone": {"hot": 100, "cold": -50}},
+    "mvrv": {"use": "시총이 실현원가 대비 얼마나 부풀었는지. 사이클 고저 판단의 기본 지표.",
+             "hot": "MVRV 3.0~3.7+ (과열·분산)", "cold": "MVRV 1.0 이하 (실현가격 아래·바닥)",
+             "zone": {"hot": 3.0, "cold": 1.0}},
+    "mvrv_z": {"use": "MVRV를 표준편차로 정규화해 과열·침체 강도를 볼 때.",
+               "hot": "6.0~7.0+ (역대 고점)", "cold": "0 이하 (바닥권)",
+               "zone": {"hot": 6.0, "cold": 0}},
+    "realized": {"use": "전체 보유자 평균 취득원가(실현가격) 위/아래로 손익 구간을 볼 때.",
+                 "hot": "실현가격 +200% 이상 (3배)", "cold": "실현가격 이하 (0% 이하)",
+                 "zone": {"hot": 200, "cold": 0}},
+    "addr_loss": {"use": "손실 상태 주소 비율로 투매·항복 정도를 볼 때.",
+                  "hot": "0~5% (거의 전원 이익 = 과열)", "cold": "55% 이상 (항복 구간)",
+                  "zone": {"hot": 6, "cold": 55, "dir": "lowhot"}},
+    "supply_pl": {"use": "이익 구간 공급 비율로 시장 전체의 평가손익 상태를 볼 때.",
+                  "hot": "이익 공급 90% 이상", "cold": "이익 공급 50% 이하 (손실 우위)",
+                  "zone": {"hot": 90, "cold": 50}},
+    "nupl": {"use": "시장 전체 미실현손익으로 심리 단계(항복~탐욕)를 볼 때.",
+             "hot": "0.75+ (탐욕·행복감)", "cold": "0 이하 (항복)",
+             "zone": {"hot": 0.75, "cold": 0}},
+    "hodl": {"use": "1주~1개월 단기 보유 비중으로 단기 투기 열기를 볼 때.",
+             "hot": "12% 이상 (단기 물량 급증)", "cold": "3% 이하 (단기 물량 소진)",
+             "zone": {"hot": 12, "cold": 3}},
+    "etf": {"use": "미국 현물 ETF 자금 유입/유출로 기관 수요를 볼 때.",
+            "hot": "주간 +30억$ 이상 순유입", "cold": "주간 -20억$ 이상 순유출",
+            "zone": {"hot": 3000, "cold": -2000}},
+    "whale": {"use": "100만~1000만$ 대형 체결의 순매수/순매도로 고래 수급을 볼 때.",
+              "hot": "고래 순매도 전환 (-3억$ 이하)", "cold": "고래 순매수 전환 (+3억$ 이상)",
+              "zone": {"hot": -300, "cold": 300, "dir": "lowhot"}},
+    "macro": {"use": "BTC·S&P·CPI·기준금리로 유동성 환경(위험선호)을 볼 때.",
+              "hot": "CPI 재가속 · 금리 인상/고금리 장기화",
+              "cold": "금리 인하 · CPI 둔화 (유동성 확대)"},
+    "us10y": {"use": "미 10년물 금리로 할인율·위험자산 압박을 볼 때.",
+              "hot": "5.0% 이상 (위험자산 압박)", "cold": "3.5% 이하 · 하락 전환 (우호적)",
+              "zone": {"hot": 5.0, "cold": 3.5}},
+    "dxy": {"use": "달러 강세/약세로 BTC에 역풍인지 순풍인지 볼 때.",
+            "hot": "105~110+ (강달러 = 역풍)", "cold": "95 이하 (약달러 = 순풍)",
+            "zone": {"hot": 105, "cold": 95}},
+    "gold": {"use": "금 수요로 위험회피·대체자산 선호를 볼 때.",
+             "hot": "신고가권 (52주 고점 -5% 이내) · 과열",
+             "cold": "52주 저점 근처 · 고점 대비 -20% 조정",
+             "zone": {"hot": 4800, "cold": 3650}},
+    "tv_bitstamp": {"use": "BTC 원차트에서 EMA8·BMSB(20주 SMA/21주 EMA)와의 위치로 추세를 볼 때.",
+                    "hot": "BMSB 상단 위 이탈 후 재진입 · RSI 과매수",
+                    "cold": "주봉 종가 BMSB 하단 이탈 (약세장 신호)"},
+}
+
+
+# 화면 배치 순서 (index.html GROUPS 와 동일). 카드 번호는 이 순서대로 #1~#26.
+DISPLAY_ORDER = [26, 23, 24, 25, 22, 20, 15, 13, 14, 18, 17, 16, 21,
+                 8, 9, 4, 1, 7, 11, 3, 5, 2, 6, 19, 10, 12]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--whale-days", type=int, default=365)
@@ -2384,6 +2475,14 @@ def main():
             import traceback
             traceback.print_exc()
     inds.sort(key=lambda x: x["id"])
+    # 카드 번호는 화면 순서 기준 #1~#26
+    num_by_id = {iid: n for n, iid in enumerate(DISPLAY_ORDER, 1)}
+    for ind in inds:
+        ind["num"] = num_by_id.get(ind["id"], ind["id"])
+    # 카드 메타(설명·참고 포인트·고점/저점 영역)를 데이터에 함께 실어 매일 갱신에도 유지
+    for ind in inds:
+        if ind.get("key") in GUIDE:
+            ind["guide"] = GUIDE[ind["key"]]
     upbit_now = (ctx.get("ticker", {}).get("KRW-BTC") or {}).get("price")
     ctx_price = {"usd": ctx["close_daily"][max(ctx["close_daily"])], "krw": upbit_now,
                  "asof": max(ctx["close_daily"])}
