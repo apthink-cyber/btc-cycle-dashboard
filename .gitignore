@@ -5,6 +5,7 @@ screenshots/
 # 로컬 렌더링 검증 스크립트 (배포 대상 아님)
 verify.py
 verify_live.py
+verify_summary.py
 cors_test.py
 cors_test_result.json
 live_test.py

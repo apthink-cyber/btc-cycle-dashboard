@@ -135,11 +135,14 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
 .guide .ghead{display:flex;gap:7px;align-items:flex-start;flex-wrap:wrap;font-size:11.2px;color:var(--muted);line-height:1.45}
 .guide .ghead .gtxt{flex:1;min-width:180px}
 .guide .ghead b{color:var(--text);font-weight:600}
-.guide .gzone{font-size:9.8px;font-weight:700;border-radius:999px;padding:1px 7px;border:1px solid var(--border);
+.guide .gzone,.gsum .gzone{font-size:9.8px;font-weight:700;border-radius:999px;padding:1px 7px;border:1px solid var(--border);
   color:var(--muted);white-space:nowrap;flex:0 0 auto}
-.guide .gzone.hot{color:#ff8a80;border-color:rgba(239,83,80,.5);background:rgba(239,83,80,.10)}
-.guide .gzone.cold{color:#69f0ae;border-color:rgba(38,166,154,.5);background:rgba(38,166,154,.10)}
-.guide .gzone.mid{color:#ffd54f;border-color:rgba(255,202,40,.45);background:rgba(255,202,40,.08)}
+.guide .gzone.hot,.gsum .gzone.hot{color:#ff8a80;border-color:rgba(239,83,80,.5);background:rgba(239,83,80,.10)}
+.guide .gzone.cold,.gsum .gzone.cold{color:#69f0ae;border-color:rgba(38,166,154,.5);background:rgba(38,166,154,.10)}
+.guide .gzone.mid,.gsum .gzone.mid{color:#ffd54f;border-color:rgba(255,202,40,.45);background:rgba(255,202,40,.08)}
+html[data-theme="light"] .guide .gzone.hot,html[data-theme="light"] .gsum .gzone.hot{color:#c62828}
+html[data-theme="light"] .guide .gzone.cold,html[data-theme="light"] .gsum .gzone.cold{color:#00695c}
+html[data-theme="light"] .guide .gzone.mid,html[data-theme="light"] .gsum .gzone.mid{color:#8a6d00}
 .guide .ggrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
 .guide .gbox{border:1px solid var(--border);border-left:3px solid var(--border);border-radius:8px;
   padding:5px 8px;background:var(--card);min-width:0}
@@ -147,6 +150,75 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
 .guide .gbox.cold{border-left-color:#26a69a}
 .guide .gbox .gh{font-size:9.8px;color:var(--dim);letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .guide .gbox .gt{font-size:10.8px;color:var(--text);line-height:1.38;margin-top:1px;word-break:keep-all}
+/* ---- 📋 전체 지표 '언제 보나' 모아보기 (상단 고정 섹션 · 카드별 가이드는 그대로) ---- */
+.gsum{margin:14px 0 6px;border:1px solid var(--border);border-radius:15px;background:var(--card);overflow:hidden}
+.gsumhead{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 14px;
+  border-bottom:1px solid var(--border);background:linear-gradient(180deg,var(--card2),var(--card))}
+.gsumttl{flex:1 1 340px;min-width:0}
+.gsumttl>b{font-size:13.5px;letter-spacing:-.2px}
+.gsumttl .gsumsub{display:block;font-size:11px;color:var(--dim);margin-top:2px;line-height:1.45}
+.gsumttl .gsumsub b{color:var(--muted);font-weight:600}
+.gsumfilters{display:flex;gap:6px;flex-wrap:wrap}
+.gsumf{font:inherit;font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);
+  background:var(--card);color:var(--muted);cursor:pointer;white-space:nowrap;transition:.15s}
+.gsumf:hover{border-color:var(--orange);color:var(--text)}
+.gsumf.on{background:rgba(247,147,26,.14);border-color:var(--orange);color:var(--orange);font-weight:700}
+.gsumf[data-f="cold"].on{background:rgba(38,166,154,.14);border-color:rgba(38,166,154,.6);color:#69f0ae}
+.gsumf[data-f="mid"].on{background:rgba(255,202,40,.12);border-color:rgba(255,202,40,.6);color:#ffd54f}
+.gsumf[data-f="hot"].on{background:rgba(239,83,80,.14);border-color:rgba(239,83,80,.6);color:#ff8a80}
+html[data-theme="light"] .gsumf[data-f="cold"].on{color:#00695c}
+html[data-theme="light"] .gsumf[data-f="mid"].on{color:#8a6d00}
+html[data-theme="light"] .gsumf[data-f="hot"].on{color:#c62828}
+.gsum .gzone{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.gsumshown{font-size:11px;color:var(--dim);white-space:nowrap}
+.gsumtoggle{flex:0 0 auto}
+.gsumbody{padding:2px 6px 8px}
+.gsum.collapsed .gsumbody{display:none}
+.gsumcols,.gsumrow{display:grid;
+  grid-template-columns:44px minmax(0,1.1fr) 128px minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas:"n name state hot cold" "n use state hot cold";
+  gap:2px 12px;align-items:start}
+.gsumcols{grid-template-areas:none;padding:8px 8px 6px;border-bottom:1px solid var(--border);
+  font-size:10.5px;color:var(--dim);font-weight:600;letter-spacing:.1px}
+.gsumcols .ghot{color:#ef5350}.gsumcols .gcold{color:#26a69a}
+html[data-theme="light"] .gsumcols .ghot{color:#c62828}
+html[data-theme="light"] .gsumcols .gcold{color:#00695c}
+.gsumrow{width:100%;font:inherit;text-align:left;background:transparent;color:var(--text);
+  border:0;border-bottom:1px solid var(--border);border-radius:8px;padding:7px 8px;cursor:pointer;transition:.12s}
+.gsumrow:last-of-type{border-bottom:0}
+.gsumrow:hover,.gsumrow:focus-visible{background:var(--card2);outline:none;box-shadow:inset 0 0 0 1px var(--border)}
+.gsumrow .gn{grid-area:n;justify-self:start;font-size:10.5px;color:var(--dim);border:1px solid var(--border);
+  border-radius:6px;padding:1px 4px;margin-top:1px}
+.gsumrow .gname{grid-area:name;font-size:12.5px;font-weight:700;letter-spacing:-.1px;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsumrow .gstate{grid-area:state;display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0}
+.gsumrow .gv{font-size:10.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsumrow .guse{grid-area:use;font-size:11px;color:var(--muted);line-height:1.4;min-width:0}
+.gsumrow .guse b{color:var(--text);font-weight:600;font-size:10.5px;margin-right:3px}
+.gsumrow .ghot,.gsumrow .gcold{font-size:11px;color:var(--muted);line-height:1.4;min-width:0;padding-left:7px}
+.gsumrow .ghot{grid-area:hot;border-left:2px solid rgba(239,83,80,.5)}
+.gsumrow .gcold{grid-area:cold;border-left:2px solid rgba(38,166,154,.5)}
+.gsumrow .ghot i,.gsumrow .gcold i{display:none;font-style:normal;font-weight:700;margin-right:4px}
+.gsumrow .ghot i{color:#ff8a80}.gsumrow .gcold i{color:#69f0ae}
+.gsumrow.hide{display:none}
+.gsumempty{padding:18px 12px;text-align:center;color:var(--dim);font-size:12px;display:none}
+.gsumempty.on{display:block}
+.card.jump{outline:2px solid var(--orange);outline-offset:3px}
+@media(max-width:900px){
+  .gsum{margin:10px 0 2px;border-radius:13px}
+  .gsumhead{padding:10px 11px;gap:8px}
+  .gsumttl{flex:1 1 100%}
+  .gsumttl>b{font-size:12.8px}
+  .gsumcols{display:none}
+  .gsumbody{padding:0 4px 6px}
+  .gsumrow{grid-template-columns:38px minmax(0,1fr) auto;
+    grid-template-areas:"n name state" "n use use" "n hot hot" "n cold cold";
+    gap:3px 8px;padding:9px 7px}
+  .gsumrow .gname{white-space:normal;overflow:visible}
+  .gsumrow .gstate{align-items:flex-end}
+  .gsumrow .ghot,.gsumrow .gcold{border-left:0;padding-left:0}
+  .gsumrow .ghot i,.gsumrow .gcold i{display:inline}
+}
 @media(max-width:760px){
   .ctlbar{padding:6px 9px}
   .ctlbar .ctlrow{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px}
@@ -234,6 +306,23 @@ html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)
     <div class="ctlrow" id="periodbar" role="group" aria-label="기간별 조회"></div>
     <div class="ctlrow" id="barunitbar" role="group" aria-label="BTC 봉 단위"></div>
   </div>
+
+  <!-- 📋 전체 지표 '언제 보나' 모아보기 — 카드별 가이드 박스는 그대로 두고 상단에서 한 번에 모아 본다 -->
+  <section class="gsum" id="gsum" aria-labelledby="gsum-title">
+    <div class="gsumhead">
+      <div class="gsumttl">
+        <b id="gsum-title">📋 전체 지표 언제 보나 · 현재 위치 모아보기</b>
+        <span class="gsumsub">#1~#26 카드의 <b>언제 보나</b>·<b>고점/저점 기준</b>을 한곳에 · <b>현재 상태</b>는 실시간 값으로 갱신 · 행을 누르면 그 카드로 이동</span>
+      </div>
+      <div class="gsumfilters" id="gsum-filter" role="group" aria-label="현재 상태 필터"></div>
+      <span class="gsumshown" id="gsum-shown"></span>
+      <button class="btn gsumtoggle" id="gsum-toggle" type="button" aria-expanded="true" aria-controls="gsum-body">▴ 접기</button>
+    </div>
+    <div class="gsumbody" id="gsum-body">
+      <div class="gsumlist" id="gsum-list"></div>
+      <div class="gsumempty" id="gsum-empty">이 상태에 해당하는 지표가 지금은 없습니다.</div>
+    </div>
+  </section>
 
   <div id="sections"></div>
 
@@ -1514,20 +1603,170 @@ function zoneKind(g, v){
 function updateGuideZones(){
   Object.keys(GUIDES).forEach(k=>{
     const el = document.getElementById("gz-"+k);
-    if(!el) return;
-    const g = GUIDES[k];
-    const v = (g.zone && g.zone.src==="derived") ? LIVE.derived[g.zone.k] : badgeNum(k);
-    const kind = zoneKind(g, v);
-    if(kind){
-      el.className = "gzone "+kind;
-      el.textContent = kind==="hot" ? "현재 · 🔴 고점권" : (kind==="cold" ? "현재 · 🟢 저점권" : "현재 · 🟡 중립권");
-    } else {
-      const b1=document.getElementById("b1-"+k), b2=document.getElementById("b2-"+k);
-      const txt = (((b1&&b1.textContent)||"")+" "+((b2&&b2.textContent)||"")).replace(/\s+/g," ").trim();
-      el.className = "gzone";
-      el.textContent = txt ? ("현재 · "+txt).slice(0,30) : "현재 · 복합 지표";
+    if(el){
+      const kind = guideZoneKind(k);
+      el.className = "gzone "+(kind||"");
+      el.textContent = zonePillText(kind, k);
     }
   });
+  updateSummaryZones();
+}
+/* 카드와 상단 모아보기가 같은 판정을 쓰도록 분리한 판정 함수 */
+function guideZoneKind(key){
+  const g = GUIDES[key] || {};
+  const v = (g.zone && g.zone.src==="derived") ? LIVE.derived[g.zone.k] : badgeNum(key);
+  return zoneKind(g, v);
+}
+function zonePillText(kind, key, compact){
+  if(kind==="hot")  return "현재 · 🔴 고점권";
+  if(kind==="cold") return "현재 · 🟢 저점권";
+  if(kind==="mid")  return "현재 · 🟡 중립권";
+  if(compact) return "현재 · 복합 지표";
+  const b1=document.getElementById("b1-"+key), b2=document.getElementById("b2-"+key);
+  const txt = (((b1&&b1.textContent)||"")+" "+((b2&&b2.textContent)||"")).replace(/\s+/g," ").trim();
+  return txt ? ("현재 · "+txt).slice(0,30) : "현재 · 복합 지표";
+}
+
+/* ------------------------------------------------------------------ */
+/* 📋 전체 지표 '언제 보나' 모아보기 (상단)                                */
+/*   카드별 가이드 박스는 그대로 두고, 같은 문구·같은 판정을 여기 모아     */
+/*   현재 상태 배지는 실시간 값(updateGuideZones)으로 함께 갱신된다.      */
+/* ------------------------------------------------------------------ */
+const SUMMARY = {filter:"all", collapsed:false, built:false};
+const SUM_FILTERS = [
+  {k:"all",  label:"전체"},
+  {k:"cold", label:"🟢 저점·매수권"},
+  {k:"mid",  label:"🟡 중립권"},
+  {k:"hot",  label:"🔴 고점·과열권"},
+  {k:"none", label:"⚪ 복합"}
+];
+function buildGuideSummary(byId){
+  const list = document.getElementById("gsum-list");
+  if(!list) return;
+  list.innerHTML = "";
+  const head = document.createElement("div"); head.className = "gsumcols";
+  head.innerHTML = `<span class="gn">#</span><span class="gname">지표</span><span class="gstate">현재 상태</span>`+
+    `<span class="ghot">🔴 고점 · 과열/매도 참고</span><span class="gcold">🟢 저점 · 침체/분할매수 참고</span>`;
+  list.appendChild(head);
+  let seq = 0;
+  GROUPS.forEach(g=>{
+    g.ids.forEach(id=>{
+      const ind = byId[id]; if(!ind) return;
+      seq++;
+      const gd = Object.assign({}, GUIDES[ind.key]||{}, ind.guide||{});
+      if(!(gd.use || gd.hot || gd.cold)) return;
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "gsumrow";
+      row.dataset.key = ind.key;
+      row.title = `${ind.title} 카드로 이동`;
+      row.innerHTML =
+        `<span class="gn">#${seq}</span>`+
+        `<span class="gname">${ind.title}</span>`+
+        `<span class="gstate"><span class="gzone" id="sz-${ind.key}">현재 · 계산 중</span>`+
+          `<span class="gv" id="sv-${ind.key}"></span></span>`+
+        `<span class="guse"><b>언제 보나</b> ${gd.use||""}</span>`+
+        `<span class="ghot"><i>🔴 고점 기준</i>${gd.hot||"-"}</span>`+
+        `<span class="gcold"><i>🟢 저점 기준</i>${gd.cold||"-"}</span>`;
+      list.appendChild(row);
+    });
+  });
+  SUMMARY.built = true;
+}
+function updateSummaryZones(){
+  const rows = document.querySelectorAll("#gsum-list .gsumrow");
+  if(!rows.length) return;
+  const counts = {all:0, hot:0, mid:0, cold:0, none:0};
+  rows.forEach(row=>{
+    const k = row.dataset.key;
+    const kind = guideZoneKind(k);
+    const bucket = kind || "none";
+    row.dataset.kind = bucket;
+    counts.all++; counts[bucket]++;
+    const pill = row.querySelector(".gzone");
+    if(pill){ pill.className = "gzone "+(kind||""); pill.textContent = zonePillText(kind, k, true); }
+    const v = row.querySelector(".gv");
+    if(v){
+      const b2 = document.getElementById("b2-"+k);
+      const tx = b2 ? (b2.textContent||"").replace(/\s+/g," ").trim() : "";
+      v.textContent = tx.slice(0,18);
+      v.title = tx;
+    }
+  });
+  SUM_FILTERS.forEach(f=>{
+    const btn = document.querySelector(`#gsum-filter [data-f="${f.k}"]`);
+    if(btn) btn.textContent = `${f.label} (${counts[f.k]||0})`;
+  });
+  SUMMARY.counts = counts;
+  applySummaryFilter();
+}
+function applySummaryFilter(){
+  const f = SUMMARY.filter;
+  let shown = 0;
+  document.querySelectorAll("#gsum-list .gsumrow").forEach(row=>{
+    const ok = (f==="all") || (row.dataset.kind===f);
+    row.classList.toggle("hide", !ok);
+    if(ok) shown++;
+  });
+  const lab = document.getElementById("gsum-shown");
+  if(lab){
+    const total = document.querySelectorAll("#gsum-list .gsumrow").length;
+    lab.textContent = (f==="all" || shown===total)
+      ? `전체 ${total}개`
+      : `${total}개 중 ${shown}개 표시`;
+  }
+  const emp = document.getElementById("gsum-empty");
+  if(emp) emp.classList.toggle("on", shown===0);
+}
+function setSummaryCollapsed(c){
+  SUMMARY.collapsed = !!c;
+  const box = document.getElementById("gsum");
+  const btn = document.getElementById("gsum-toggle");
+  if(box) box.classList.toggle("collapsed", SUMMARY.collapsed);
+  if(btn){
+    btn.textContent = SUMMARY.collapsed ? "▾ 펼치기" : "▴ 접기";
+    btn.setAttribute("aria-expanded", String(!SUMMARY.collapsed));
+  }
+  try{ localStorage.setItem("btcdash-gsum-collapsed", SUMMARY.collapsed?"1":"0"); }catch(e){}
+}
+function scrollToCard(key){
+  const card = document.getElementById("card-"+key);
+  if(!card) return;
+  const bar = document.getElementById("ctlbar");
+  let off = 0;
+  if(bar && getComputedStyle(bar).position==="sticky") off = bar.getBoundingClientRect().height;
+  const y = card.getBoundingClientRect().top + window.scrollY - off - 10;
+  const smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  window.scrollTo({top: Math.max(0, y), behavior: smooth?"smooth":"auto"});
+  card.classList.add("jump");
+  setTimeout(()=>card.classList.remove("jump"), 2400);
+}
+function initGuideSummary(){
+  const fb = document.getElementById("gsum-filter");
+  if(fb){
+    fb.innerHTML = SUM_FILTERS.map(f=>
+      `<button type="button" class="gsumf${f.k==="all"?" on":""}" data-f="${f.k}" aria-pressed="${f.k==="all"}">${f.label}</button>`).join("");
+    fb.addEventListener("click", (e)=>{
+      const b = e.target.closest("[data-f]"); if(!b) return;
+      SUMMARY.filter = b.dataset.f;
+      [...fb.querySelectorAll("[data-f]")].forEach(x=>{
+        const on = x.dataset.f===SUMMARY.filter;
+        x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on));
+      });
+      applySummaryFilter();
+    });
+  }
+  const list = document.getElementById("gsum-list");
+  if(list) list.addEventListener("click", (e)=>{
+    const row = e.target.closest(".gsumrow"); if(row) scrollToCard(row.dataset.key);
+  });
+  const tg = document.getElementById("gsum-toggle");
+  if(tg) tg.addEventListener("click", ()=>setSummaryCollapsed(!SUMMARY.collapsed));
+  /* 기본: PC(900px+)는 펼침, 모바일은 자리를 아끼려 접힘 — 사용자가 누른 상태는 기억한다 */
+  let saved = null;
+  try{ saved = localStorage.getItem("btcdash-gsum-collapsed"); }catch(e){}
+  const narrow = !!(window.matchMedia && window.matchMedia("(max-width: 900px)").matches);
+  setSummaryCollapsed(saved===null ? narrow : saved==="1");
 }
 
 function makeCard(ind, grpEl, num){
@@ -2145,6 +2384,9 @@ function render(){
     g.ids.forEach(id=>{ const ind=byId[id]; if(ind){ seq++; makeCard(ind, grid, seq); } });
   });
 
+  /* 상단 📋 전체 지표 '언제 보나' 모아보기 — 카드와 같은 순서·같은 가이드 문구로 다시 만든다 */
+  buildGuideSummary(byId);
+
   const src=document.getElementById("srcs");
   src.innerHTML=(DATA.sources||[]).map(s=>`<div class="srcrow">
       <span class="st">${s.status||""}</span>
@@ -2710,6 +2952,8 @@ function applyLiveSnapshot(){
   tvLiveUpdate(usd);
   refreshDenseLive(usd);
   refreshHLCallouts();
+  /* 14) 카드·상단 모아보기의 '현재 상태' 배지도 방금 바뀐 실시간 값에 맞춘다 */
+  try{ updateGuideZones(); }catch(e){ console.warn("가이드 구역 갱신 실패", e); }
 }
 
 function liveStart(){
@@ -2785,6 +3029,7 @@ document.getElementById("btn-refresh").onclick=async ()=>{
 };
 
 (async()=>{
+  initGuideSummary();
   await loadData();
   render();
   liveStart();
