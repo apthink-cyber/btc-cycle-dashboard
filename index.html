@@ -128,6 +128,9 @@ footer{margin-top:36px;color:var(--dim);font-size:11.5px;border-top:1px solid va
 .ctlbar .csub{font-size:10.5px;color:var(--dim);white-space:nowrap}
 .ctlbar .btn{padding:4px 10px;font-size:11.5px;border-radius:7px}
 .ctlbar .cnote{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 말풍선(툴팁) 켜기/끄기 */
+.ctlbar #btn-tooltip{min-width:96px;font-weight:700}
+.ctlbar #btn-tooltip[aria-checked="false"]{color:var(--muted);border-style:dashed}
 .ctlbar.sticky{position:sticky;top:0;z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.28)}
 html[data-theme="light"] .ctlbar.sticky{box-shadow:0 6px 18px rgba(15,25,45,.10)}
 /* 카드 설명 · 고점/저점 가이드 */
@@ -305,6 +308,7 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
   <div class="ctlbar sticky" id="ctlbar" aria-label="차트 컨트롤">
     <div class="ctlrow" id="periodbar" role="group" aria-label="기간별 조회"></div>
     <div class="ctlrow" id="barunitbar" role="group" aria-label="BTC 봉 단위"></div>
+    <div class="ctlrow" id="tooltipbar" role="group" aria-label="차트 말풍선(툴팁)"></div>
   </div>
 
   <!-- 📋 전체 지표 '언제 보나' 모아보기 — 카드별 가이드 박스는 그대로 두고 상단에서 한 번에 모아 본다 -->
@@ -331,6 +335,8 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
       <b>Bitstamp 체결 스트림(WebSocket)으로 실시간</b> 갱신되고, 스트림이 끊기면 <b>15초 폴링</b>으로 이어집니다.
       과거 시계열·온체인 지표는 <code>python3 update_data.py</code>(매일 06:25 자동)로 <code>data.json</code> / <code>data.js</code>에 저장되며,
       <b>데이터 다시 읽기</b> 버튼은 데이터 파일과 실시간 API를 함께 다시 조회합니다.<br>
+      차트를 터치할 때 뜨는 <b>검은 말풍선(툴팁)</b>은 위 컨트롤 맨 아래 줄 <b>말풍선 ON/OFF</b>로 끌 수 있습니다(설정은 브라우저에 저장).
+      켜 둔 상태에서도 <b>차트 바깥을 터치·클릭하거나 스크롤하면 열린 말풍선이 자동으로 닫힙니다</b>.<br>
       <b>봉 단위</b>(1분봉~달봉 7종)는 위 컨트롤의 아래 줄에서 <b>BTC 대표 차트(#1)</b>에만 적용되고,
       나머지 25개 카드는 위 줄의 <b>기간별 조회</b>(1일~전체 9종)를 따릅니다.
       상단 <b>기간별</b>을 누르면 <b>모든 카드가 그 기간으로 일괄 동기화</b>되고,
@@ -656,6 +662,116 @@ function refreshHLCallouts(){
   CHARTS.forEach(c=>{ if(c && c.$hl && c.$hl.live && c.canvas){ try{ c.draw(); }catch(e){} } });
 }
 
+/* ------------------------------------------------------------------ */
+/* 말풍선(툴팁) ON/OFF                                                  */
+/*   · 차트를 터치하면 뜨는 검은 툴팁 박스를 전 차트에서 끄고 켤 수 있다. */
+/*   · 상태는 localStorage(btcdash-tooltip)에 남아 다음 방문에도 유지된다.*/
+/*   · 켜 둔 상태에서도 차트 바깥 터치·클릭·스크롤 시 열린 툴팁을 닫는다.*/
+/* ------------------------------------------------------------------ */
+const TT_STORE_KEY = "btcdash-tooltip";
+let TT_ON = true;
+try{ if(localStorage.getItem(TT_STORE_KEY)==="0") TT_ON=false; }catch(e){}
+/* 기간·봉 전환·데이터 다시 읽기로 새로 만들어지는 차트도 같은 상태를 따르게 */
+try{ Chart.defaults.plugins.tooltip.enabled = TT_ON; }catch(e){}
+
+function ttChartList(){
+  const out=[];
+  const push=(c)=>{ if(c && out.indexOf(c)<0) out.push(c); };
+  try{ CHARTS.forEach(push); }catch(e){}
+  try{ Object.values(Chart.instances||{}).forEach(push); }catch(e){}
+  return out;
+}
+function ttIsActive(c){
+  try{
+    if(c.tooltip && c.tooltip.getActiveElements && c.tooltip.getActiveElements().length) return true;
+    if(c.getActiveElements && c.getActiveElements().length) return true;
+  }catch(e){}
+  return false;
+}
+function ttCloseChart(c){
+  try{
+    if(c.tooltip && c.tooltip.setActiveElements) c.tooltip.setActiveElements([], {x:0,y:0});
+    if(c.setActiveElements) c.setActiveElements([]);
+    c.update("none");
+  }catch(e){}
+}
+/* 차트 바깥을 터치·클릭하거나 스크롤하면 남아 있던 말풍선을 닫는다 */
+function closeChartTooltips(exceptCanvas){
+  let closed=0;
+  ttChartList().forEach(c=>{
+    if(exceptCanvas && c.canvas===exceptCanvas) return;
+    if(!ttIsActive(c)) return;
+    ttCloseChart(c); closed++;
+  });
+  return closed;
+}
+let ttScrollRaf = 0;
+function scheduleTooltipClose(){
+  if(ttScrollRaf) return;
+  const raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : (fn)=>setTimeout(fn,16);
+  ttScrollRaf = raf(()=>{ ttScrollRaf=0; closeChartTooltips(null); });
+}
+function ttSyncButton(){
+  const btn=document.getElementById("btn-tooltip");
+  if(btn){
+    btn.classList.toggle("on", TT_ON);
+    btn.textContent = TT_ON ? "말풍선 ON" : "말풍선 OFF";
+    btn.setAttribute("aria-checked", TT_ON?"true":"false");
+    btn.title = TT_ON ? "차트 툴팁(검은 말풍선)이 켜져 있습니다 · 누르면 끔"
+                      : "차트 툴팁이 끔 상태입니다 · 누르면 켬";
+  }
+  const note=document.getElementById("tt-note");
+  if(note) note.textContent = TT_ON
+    ? "터치 시 값 말풍선 표시 · 바깥 터치·스크롤하면 자동 닫힘"
+    : "끔 — 차트를 터치해도 검은 말풍선 박스가 뜨지 않습니다";
+}
+/* 지금 살아 있는 모든 차트에 현재 상태를 입힌다 */
+function applyTooltipMode(){
+  try{ Chart.defaults.plugins.tooltip.enabled = TT_ON; }catch(e){}
+  ttChartList().forEach(c=>{
+    try{
+      if(!c.options.plugins) c.options.plugins={};
+      if(!c.options.plugins.tooltip) c.options.plugins.tooltip={};
+      const prev = c.options.plugins.tooltip.enabled;
+      c.options.plugins.tooltip.enabled = TT_ON;
+      if(ttIsActive(c)) ttCloseChart(c);
+      else if(prev!==TT_ON) c.update("none");
+    }catch(e){}
+  });
+  ttSyncButton();
+}
+function setTooltipMode(on, persist){
+  TT_ON = !!on;
+  if(persist!==false){ try{ localStorage.setItem(TT_STORE_KEY, TT_ON?"1":"0"); }catch(e){} }
+  applyTooltipMode();
+  return TT_ON;
+}
+function buildTooltipBar(){
+  const bar=document.getElementById("tooltipbar");
+  if(!bar) return;
+  bar.innerHTML = `<span class="cl">말풍선 <span class="who">전 차트 공통</span></span>`+
+    `<button class="btn${TT_ON?" on":""}" id="btn-tooltip" type="button" role="switch" `+
+      `aria-checked="${TT_ON?"true":"false"}">${TT_ON?"말풍선 ON":"말풍선 OFF"}</button>`+
+    `<span class="cnote" id="tt-note"></span>`;
+  const btn=document.getElementById("btn-tooltip");
+  if(btn) btn.onclick=()=>{ setTooltipMode(!TT_ON); };
+  ttSyncButton();
+}
+/* 차트 바깥 터치·클릭 / 스크롤 / Esc → 열린 말풍선 닫기 (터치한 캔버스는 그 차트가 처리) */
+document.addEventListener("pointerdown", (e)=>{
+  const t=e.target;
+  const cv=(t && t.tagName==="CANVAS") ? t : null;
+  closeChartTooltips(cv);
+}, true);
+document.addEventListener("touchstart", (e)=>{
+  const t=e.target;
+  if(t && t.tagName==="CANVAS") return;
+  closeChartTooltips(null);
+}, {passive:true, capture:true});
+document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closeChartTooltips(null); }, true);
+window.addEventListener("scroll", scheduleTooltipClose, {passive:true, capture:true});
+window.addEventListener("resize", ()=>{ closeChartTooltips(null); }, {passive:true});
+
 function baseOptions(ind, spanDays, logScale){
   const ann = [];
   (ind.chart.refs||[]).forEach(r=>{
@@ -669,7 +785,7 @@ function baseOptions(ind, spanDays, logScale){
     interaction:{mode:"index",intersect:false},
     plugins:{
       legend:{display:(ind.chart.line||[]).length>1, labels:{color:"#9aa4b2",boxWidth:9,boxHeight:9,font:{size:10}}},
-      tooltip:{backgroundColor:"rgba(12,16,24,.95)",borderColor:"#2a3242",borderWidth:1,
+      tooltip:{enabled:TT_ON,backgroundColor:"rgba(12,16,24,.95)",borderColor:"#2a3242",borderWidth:1,
         titleColor:"#e6e9ef",bodyColor:"#cfd6e2",padding:9,displayColors:true,
         callbacks:{title:(items)=>fmtDate(items[0].parsed.x),
           label:(c)=> `${c.dataset.label}: ${fmtCompact(c.parsed.y)}`}},
@@ -967,7 +1083,7 @@ function tvRebuildThemes(){
 /*   위 줄  : '기간별 조회' 9종 — 카드 2~26 공통 (계산 차트 표시 구간)   */
 /*   아래 줄: '봉 단위' 7종 + 로그축 — BTC 대표 차트(#1) 전용            */
 /* ------------------------------------------------------------------ */
-function buildControlBars(){ buildPeriodBar(); buildBarBar(); }
+function buildControlBars(){ buildPeriodBar(); buildBarBar(); buildTooltipBar(); }
 function buildPeriodBar(){
   const bar=document.getElementById("periodbar");
   if(!bar) return;
@@ -2405,6 +2521,8 @@ function render(){
   });
   if(needTf.has("15m")){ tfFetch("15m"); upbitFetch(15); }
   if(needTf.has("1h")){ tfFetch("1h"); upbitFetch(60); }
+  /* 이번에 새로 그린 차트에도 말풍선 ON/OFF 상태를 입히고 토글 버튼 표시를 맞춘다 */
+  applyTooltipMode();
 }
 
 /* 테마 */
@@ -2984,6 +3102,8 @@ window.BTCDASH_PERIOD = ()=>GPERIOD;
 window.BTCDASH_CARDPERIOD = ()=>Object.assign({}, CARDPERIOD);
 window.BTCDASH_SETCARDPERIOD = (key, k)=>setCardPeriod(key, k);
 window.BTCDASH_SETGLOBALPERIOD = (k)=>setGlobalPeriod(k);
+window.BTCDASH_TOOLTIP = {on:()=>TT_ON, set:(v)=>setTooltipMode(v), close:()=>closeChartTooltips(null),
+                          charts:()=>ttChartList().length, apply:applyTooltipMode};
 window.BTCDASH_UPBIT = UPBIT;
 window.BTCDASH_DENSE = ()=>{
   const days = (PERIOD_DAYS[GPERIOD]===1||PERIOD_DAYS[GPERIOD]===7) ? PERIOD_DAYS[GPERIOD] : 1;
