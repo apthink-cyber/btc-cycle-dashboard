@@ -132,7 +132,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 
 - 차트를 터치하면 뜨는 **검은 툴팁 박스**를 상단 컨트롤 셋째 줄 **`말풍선 ON / OFF`** 로 끄고 켤 수 있습니다. 값은 `localStorage`(`btcdash-tooltip`: `1`/`0`)에 저장되어 다음 방문에도 유지됩니다.
 - **OFF** 이면 대표 캔들 차트(#1) · 카드 #2~#26 의 라인/캔들 차트 · 보조 패널(RSI·MACD)까지 **34개 캔버스 전부**에서 툴팁이 그려지지 않습니다. 구현은 ① `baseOptions()` 의 `tooltip.enabled`(새로 그리는 차트), ② `Chart.defaults.plugins.tooltip.enabled`(기간·봉 전환·데이터 다시 읽기로 새로 만드는 차트), ③ `applyTooltipMode()` 가 살아 있는 모든 차트의 `options.plugins.tooltip.enabled` 를 맞추는 세 겹입니다. 토글을 누르면 열려 있던 툴팁도 닫힙니다.
-- **ON** 이어도 툴팁이 화면에 고정되어 남지 않습니다. 차트 **바깥 영역을 터치·클릭**하거나, 페이지를 **스크롤**하거나, **다른 차트를 터치**하거나, `Esc` 를 누르면 열린 툴팁을 `chart.tooltip.setActiveElements([], {x:0, y:0})` + `chart.setActiveElements([])` + `chart.update('none')` 로 닫습니다(스크롤은 `requestAnimationFrame` 으로 한 번만 처리).
+- **ON** 이어도 툴팁이 화면에 고정되어 남지 않습니다. 차트 **바깥 영역을 터치·클릭**하거나, 페이지를 **스크롤**하거나, **다른 차트를 터치**하거나, `Esc` 를 누르면 열린 툴팁을 `chart.tooltip.setActiveElements([], {x:0, y:0})` + `chart.setActiveElements([])` + `chart.update('none')` 로 닫습니다(스크롤은 `requestAnimationFrame` 으로 한 번만 처리). 또한 **손가락으로 연 툴팁은 10초 뒤 스스로 닫히므로**, 바로 위 임베디드 TradingView 위젯(iframe)을 만져 부모 문서에 터치 이벤트가 오지 않는 경우에도 검은 박스가 화면에 남지 않습니다.
 - 검증: `python3 verify_tooltip.py` (또는 `BASE_URL=https://apthink-cyber.github.io/btc-cycle-dashboard/ python3 verify_tooltip.py`). 차트 클릭 시 표시→바깥 클릭/스크롤/다른 차트 이동 시 닫힘, OFF 시 34개 캔버스 전부 미표시, 새로고침 후 유지, 기간·봉 전환 후 새 차트 적용, 모바일 390px 터치, 자사 콘솔 에러 0, 가로 넘침 0 을 확인합니다. 스크린샷: `downloads/btc-cycle-dashboard/tooltip-toggle-mobile.png`·`tooltip-toggle-pc.png`.
 
 ---

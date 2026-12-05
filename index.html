@@ -336,7 +336,7 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
       과거 시계열·온체인 지표는 <code>python3 update_data.py</code>(매일 06:25 자동)로 <code>data.json</code> / <code>data.js</code>에 저장되며,
       <b>데이터 다시 읽기</b> 버튼은 데이터 파일과 실시간 API를 함께 다시 조회합니다.<br>
       차트를 터치할 때 뜨는 <b>검은 말풍선(툴팁)</b>은 위 컨트롤 맨 아래 줄 <b>말풍선 ON/OFF</b>로 끌 수 있습니다(설정은 브라우저에 저장).
-      켜 둔 상태에서도 <b>차트 바깥을 터치·클릭하거나 스크롤하면 열린 말풍선이 자동으로 닫힙니다</b>.<br>
+      켜 둔 상태에서도 <b>차트 바깥을 터치·클릭하거나 스크롤하면 열린 말풍선이 자동으로 닫힙니다</b>(손가락으로 연 말풍선은 10초 뒤에도 스스로 닫힘).<br>
       <b>봉 단위</b>(1분봉~달봉 7종)는 위 컨트롤의 아래 줄에서 <b>BTC 대표 차트(#1)</b>에만 적용되고,
       나머지 25개 카드는 위 줄의 <b>기간별 조회</b>(1일~전체 9종)를 따릅니다.
       상단 <b>기간별</b>을 누르면 <b>모든 카드가 그 기간으로 일괄 동기화</b>되고,
@@ -703,9 +703,17 @@ function closeChartTooltips(exceptCanvas){
     if(!ttIsActive(c)) return;
     ttCloseChart(c); closed++;
   });
+  if(closed) ttClearTouchTimer();
   return closed;
 }
 let ttScrollRaf = 0;
+let ttTouchTimer = 0;
+const TT_TOUCH_MS = 10000;   /* 손가락으로 연 말풍선이 계속 고정되지 않도록 10초 뒤 자동 닫힘 */
+function ttClearTouchTimer(){ if(ttTouchTimer){ clearTimeout(ttTouchTimer); ttTouchTimer=0; } }
+function ttArmTouchClose(){
+  ttClearTouchTimer();
+  ttTouchTimer = setTimeout(()=>{ ttTouchTimer=0; closeChartTooltips(null); }, TT_TOUCH_MS);
+}
 function scheduleTooltipClose(){
   if(ttScrollRaf) return;
   const raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : (fn)=>setTimeout(fn,16);
@@ -743,6 +751,7 @@ function applyTooltipMode(){
 function setTooltipMode(on, persist){
   TT_ON = !!on;
   if(persist!==false){ try{ localStorage.setItem(TT_STORE_KEY, TT_ON?"1":"0"); }catch(e){} }
+  if(!TT_ON) ttClearTouchTimer();
   applyTooltipMode();
   return TT_ON;
 }
@@ -762,10 +771,13 @@ document.addEventListener("pointerdown", (e)=>{
   const t=e.target;
   const cv=(t && t.tagName==="CANVAS") ? t : null;
   closeChartTooltips(cv);
+  /* 손가락으로 차트를 짚어 연 말풍선은 10초 뒤 스스로 닫힌다(iframe 위젯을 만져도 남지 않게) */
+  if(cv && e.pointerType==="touch") ttArmTouchClose();
+  else ttClearTouchTimer();
 }, true);
 document.addEventListener("touchstart", (e)=>{
   const t=e.target;
-  if(t && t.tagName==="CANVAS") return;
+  if(t && t.tagName==="CANVAS"){ ttArmTouchClose(); return; }
   closeChartTooltips(null);
 }, {passive:true, capture:true});
 document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closeChartTooltips(null); }, true);
