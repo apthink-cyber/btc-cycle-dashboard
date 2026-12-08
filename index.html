@@ -3044,7 +3044,13 @@ function applyLiveSnapshot(){
     setStatLabel("kimchi", 1, "바이낸스 BTC");
     setStat("kimchi", 1, `$${fmtNum(st.bnb,2)}`, "");
     setStatLabel("kimchi", 2, "USD/KRW(기준 환율)");
-    setStat("kimchi", 2, fmtNum(fxNow,2), `${st.fxSrc&&st.fxSrc!=="data.json" ? "실시간" : "ECB 고시"} · ${st.kst}`);
+    const fxWhen = (()=>{
+      const ms = st.fxAt;
+      if(!ms || !isFinite(ms)) return b.fxDate || "";
+      const d = new Date(ms + 9*3600*1000), p = n=>String(n).padStart(2,"0");
+      return `${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+    })();
+    setStat("kimchi", 2, fmtNum(fxNow,2), `${(st.fxSrc && st.fxSrc!=="data.json") ? "고시 " : "ECB 고시 "}${fxWhen}`.trim());
     if(st.usdt!=null){
       setStatLabel("kimchi", 3, "빗썸 USDT 프리미엄");
       setStat("kimchi", 3, `${((st.usdt/fxNow-1)*100).toFixed(2)}%`, "시장 환율");
