@@ -154,12 +154,12 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | 10 | New Rainbow | 제네시스 경과일 대비 log-log 회귀 + σ 밴드 10단 | 일별 종가(2010~) | **근사**(자체 회귀) |
 | 11 | 월간 RSI 45/85 | 월간 RSI + 45·85 기준선, 기간 필터 | 월봉 종가 | 직접 계산 |
 | 12 | 밸류에이션 밴드(2026~) | 같은 회귀를 2026-01~2027-12로 투영 (−2σ~+2σ) | 자체 계산 | **근사** |
-| 13 | MVRV | 시총÷실현시총 | BGeometrics 무료(최근 4년) | 직접(공개 온체인) |
-| 14 | MVRV Z-Score | 원천 값 그대로 | BGeometrics | 직접 |
-| 15 | 실현가격 | 실현가격 + 시장가 비교 | BGeometrics + Binance | 직접 |
+| 13 | MVRV | `CapMVRVCur` 그대로 (실현시총 = 시총 ÷ MVRV 유도) | CoinMetrics Community API(무키) · 폴백 BGeometrics | 직접(공개 온체인) |
+| 14 | MVRV Z-Score | (시총 − 실현시총) ÷ 전체 이력(2010-07-18~) 시총 모집단 σ | CoinMetrics Community API 유도 · 폴백 BGeometrics | 직접 계산 |
+| 15 | 실현가격 | `PriceUSD ÷ CapMVRVCur` + 시장가 비교 | CoinMetrics Community API + Binance 가격 | 직접 계산 |
 | 16 | 손실 주소 | **손실 UTXO 비율(%)로 대체** | BGeometrics `utxos-in-loss-pct` | **대체** |
 | 17 | 공급 대비 이익/손실 % | 이익 공급 BTC ÷ (이익+손실 공급) | BGeometrics `supply-profit`·`supply-loss` | 직접 계산 |
-| 18 | NUPL | 원천 값 + 구간 라벨 | BGeometrics | 직접 |
+| 18 | NUPL | `1 − 1 ÷ CapMVRVCur` + 구간 라벨 | CoinMetrics Community API · 폴백 BGeometrics | 직접 계산 |
 | 19 | HODL Waves(1주~1개월) | UTXO 나이 밴드별 BTC 수량 → 전체 대비 % 환산 | BGeometrics `hodl-waves-supply` | 직접 계산 |
 | 20 | 현물 ETF 순유입 | 미 전체 ETF 일별 순유입·누적 | Farside Investors 전체 데이터 표 | 직접 |
 | 21 | 고래 현물 CVD($1M~$10M) | 바이낸스 BTCUSDT aggTrades 중 체결금액 100만~1000만 달러의 일별 순매수와 누적 CVD | Binance Data Vision 원본 | **부분 수집**(400일: 2025-10-24~2026-11-27) |
@@ -179,7 +179,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | Binance 현물 REST API (`api.binance.com`) | **HTTP 451(지역 차단)** | OKX 공개 API(김치프리미엄·최근 시세), Binance Data Vision 공개 아카이브(캔들·aggTrades) |
 | FRED (`fred.stlouisfed.org`) | 접속 차단(HTTP/2 오류·타임아웃) | CPI → BLS 공개 API, 기준금리 → NY Fed EFFR API, S&P500 → Nasdaq |
 | Yahoo Finance ^GSPC | HTTP 429(과다 요청) | Nasdaq SPY 일별 종가 → **S&P500 지수가 아닌 SPY ETF 가격**(지수의 약 1/10 수준). 카드에 명시 |
-| CoinMetrics Community API | HTTP 403 | BGeometrics 무료 플랜 |
+| CoinMetrics Community API `CapRealUSD`(실현시총) | 무료 플랜 403(유료 지표) | 시총 ÷ MVRV 로 유도(같은 값, BGeometrics 대비 MVRV 평균오차 0.0016) |
 | CoinGecko | 키 요구(401) | 미사용(가격은 Binance Data Vision/OKX/Kraken 사용) |
 | CryptoCompare | 키 요구(401) | 미사용 |
 | "주소(Addresses) in Loss" | 무료 공개 소스 없음 | BGeometrics **손실 UTXO 비율**로 대체(방향 동일, 절대 수준 다름) |
@@ -191,8 +191,15 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | TradingView 레이아웃 `dW69uYea` | 공유 링크가 아니라 로그인해야 열리는 개인 레이아웃 | 로그인 세션에서 화면·오브젝트 트리로 지표 구성을 확인해 재현(사용자가 그린 수평선 2개는 제외) |
 | CNBC 차트 API 해상도 | 6M=최근 3년 일별, 10Y=주별, ALL=분기로 고정 | 세 구간을 이어 붙임(카드 note에 구간별 일별/주별/분기 명시). 값은 보간·스무딩 없이 원고시치 |
 
+**온체인 MVRV 계열 소스**: MVRV·MVRV Z·실현가격·NUPL은 **CoinMetrics Community API**(키 불필요,
+2010-07-18~전일 일별, 20초당 6,000회)를 주 소스로 씁니다. BGeometrics는 이 4개 지표의 **폴백**으로만
+쓰이고(CoinMetrics 호출 실패 또는 BGeometrics 최신 날짜가 더 앞설 때), 평소에는 공급·HODL·UTXO
+5개 엔드포인트만 부릅니다. Z-Score의 σ는 2010-07-18부터 전체 이력 모집단 표준편차(누적)이며,
+차트 표시는 2010년 극단값(MVRV 146·Z 32)이 '전체'를 눌러서 2015-01-01 이후만 그립니다.
+데이터 라이선스는 CC BY-NC 4.0(비상업적)입니다.
+
 **BGeometrics 무료 플랜 제약**: 시간당 10회, 하루 15회, 최근 4년 데이터만 제공합니다.
-7개 엔드포인트를 한 번에 부르면 시간당 한도를 거의 다 쓰므로, 스크립트는 **캐시를 우선 사용**하고
+현재는 공급·HODL·UTXO 5개만 부르므로 하루 한도의 1/3만 씁니다. 스크립트는 **캐시를 우선 사용**하고
 한도에 걸리면 만료 캐시로 버팁니다. 그 사이 새로 받지 못한 지표는 카드에 `미연동`으로 표시되고
 다음 실행에서 자동 재시도됩니다. (한도 초과 시 응답 헤더 `X-RateLimit-Reset-Hour` 로 초기화 시각을 알려줍니다.)
 
@@ -333,7 +340,7 @@ CORS 에러 0건 · 콘솔/페이지 에러 0건
 
 | 증상 | 원인 | 대응 |
 |---|---|---|
-| 특정 온체인 카드가 `미연동` | BGeometrics 시간당 10회 · 하루 15회 한도 | 1시간 뒤 재실행 (`cache/bgeo_*.json` 있으면 만료 캐시로 자동 대체) |
+| 특정 온체인 카드가 `미연동` | CoinMetrics·BGeometrics 동시 실패(네트워크·한도) | `cache/cm_btc_mvrv.json`·`cache/bgeo_*.json` 만료 캐시로 자동 대체 → 재실행 |
 | `binance klines YYYY-MM 404` | 이번 달 월간 아카이브가 아직 없음 | 정상. 최근 일별 파일로 자동 보충 |
 | 김치프리미엄 선이 끊김 | ECB 환율 주말 결측 | 정상 |
 | 차트가 안 보임 | `data.js` 없음 (스크립트 미실행) | `python3 update_data.py` 실행 |

@@ -18,7 +18,9 @@ data.json / data.js 를 생성한다. 더미 수치는 절대 만들지 않는�
 * 김치프리미엄   : Upbit 공개 API(KRW-BTC, KRW-USDT) + OKX 공개 API + Frankfurter(ECB) USD/KRW
 * 공포·탐욕      : alternative.me API
 * 해시레이트     : blockchain.info charts API
-* 온체인         : BGeometrics bitcoin-data.com 무료 플랜(시간당 10회 제한 → 캐시 필수)
+* 온체인(MVRV계) : CoinMetrics Community API(무키) — MVRV·MVRV Z·실현가격·NUPL
+                   (실패하거나 BGeometrics가 더 최신일 때만 BGeometrics 폴백)
+* 온체인(공급)   : BGeometrics bitcoin-data.com 무료 플랜(시간당 10회·하루 15회 제한 → 캐시 필수)
 * ETF 순유입     : farside.co.uk/bitcoin-etf-flow-all-data/
 * 고래 CVD       : Binance Data Vision aggTrades(일별) — $1M~$10M 체결만 집계
 * 매크로         : Nasdaq(SPY) / BLS CPI / NY Fed EFFR 공개 API
@@ -741,6 +743,159 @@ def bgeo_series(raw, prefer=None):
     return out, (keys, key)
 
 
+# ---------------------------------------------------------------------------
+# 온체인 MVRV 계열 — 주 소스 CoinMetrics Community API, 폴백 BGeometrics
+# ---------------------------------------------------------------------------
+CM_URL = ("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+          "?assets=btc&metrics=CapMVRVCur,CapMrktCurUSD,PriceUSD"
+          "&frequency=1d&start_time=2010-07-01&page_size=10000")
+ONCHAIN_DISPLAY_FROM = "2015-01-01"   # 차트 표시 시작일(2010년 MVRV 146·Z 32 같은 극단값이 '전체'를 눌러서 자름)
+ONCHAIN_KEYS = ("mvrv", "mvrv_z", "realized", "nupl")
+# 폴백용 BGeometrics 엔드포인트/필드
+ONCHAIN_BGEO = {"mvrv": ("mvrv", "mvrv"), "mvrv_z": ("mvrv-zscore", "z"),
+                "realized": ("realized-price", "realizedPrice"), "nupl": ("nupl", "nupl")}
+ONCHAIN_LABEL_BGEO = "BGeometrics bitcoin-data.com (폴백, 최근 4년)"
+
+
+def coinmetrics_series(doc):
+    """CoinMetrics asset-metrics 응답 → {mvrv, mvrv_z, realized, nupl} : [[ms, value], ...]
+
+    CapRealUSD 는 유료(403)라 실현시총을 CapMrktCurUSD ÷ CapMVRVCur 로 유도한다.
+      MVRV        = CapMVRVCur
+      실현가격    = PriceUSD ÷ CapMVRVCur
+      NUPL        = 1 − 1 ÷ CapMVRVCur
+      MVRV Z      = (CapMrktCurUSD − 실현시총) ÷ σ(CapMrktCurUSD, 2010-07-18~누적 모집단 표준편차)
+    Z-Score 의 σ 는 전체 이력으로 누적(Welford)하고, 화면용 시리즈는 2015-01-01 이후만 남긴다.
+    """
+    rows = (doc or {}).get("data") or []
+    days = []
+    for r in rows:
+        try:
+            mv = float(r["CapMVRVCur"])
+            mc = float(r["CapMrktCurUSD"])
+            px = float(r["PriceUSD"])
+            ds = str(r["time"])[:10]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if mv > 0 and mc > 0 and px > 0:
+            days.append((ds, mv, mc, px))
+    days.sort()
+    out = {k: [] for k in ONCHAIN_KEYS}
+    if not days:
+        return out, None, 0
+    cut = day_ms(ONCHAIN_DISPLAY_FROM)
+    n = 0
+    mean = 0.0
+    m2 = 0.0
+    for ds, mv, mc, px in days:
+        # 누적 모집단 표준편차(2010-07-18~ 그 날까지의 전 이력)
+        n += 1
+        delta = mc - mean
+        mean += delta / n
+        m2 += delta * (mc - mean)
+        sd = (m2 / n) ** 0.5
+        t = day_ms(ds)
+        if t < cut:
+            continue
+        real_cap = mc / mv
+        out["mvrv"].append([t, round(mv, 4)])
+        out["mvrv_z"].append([t, round((mc - real_cap) / sd, 3) if sd else None])
+        out["realized"].append([t, round(px / mv, 2)])
+        out["nupl"].append([t, round(1 - 1 / mv, 4)])
+    return out, days[-1][0], len(days)
+
+
+def fetch_coinmetrics_onchain(ttl_hours=6):
+    """CoinMetrics Community API(API 키 불필요) → 온체인 4지표 일별 시리즈.
+
+    6시간 캐시. 실패하면 만료 캐시라도 사용(fetch_cached).
+    CoinMetrics 일별 값은 각 일자가 다음 날 02:43~03:04 UTC(11:43~12:04 KST)에 확정되므로
+    06:25 KST 자동 갱신에서는 보통 '전전일(UTC 전일)'이 최신이다.
+    """
+    raw, src = fetch_cached("cm_btc_mvrv.json", CM_URL, ttl_hours=ttl_hours, timeout=90)
+    series, last, rows = coinmetrics_series(to_json(raw))
+    if not series["mvrv"]:
+        raise RuntimeError("CoinMetrics 응답에 유효한 일별 행이 없습니다")
+    log(f"  coinmetrics: {rows:,}행 (2010~) · {src} · 최신 {last} · "
+        f"표시 {ms_to_day(series['mvrv'][0][0])}~")
+    return {"series": series, "last": last, "rows": rows, "src": src}
+
+
+def _bgeo_cache_last():
+    """BGeometrics 4개 캐시 파일의 최신 날짜 (네트워크 호출 없이 비교용)"""
+    last = None
+    for ep in ("mvrv", "mvrv-zscore", "realized-price", "nupl"):
+        p = cache_file(f"bgeo_{ep}.json")
+        if not p.exists():
+            continue
+        try:
+            rows = json.loads(p.read_text())
+            d = rows[-1].get("d") if rows else None
+        except Exception:
+            continue
+        if d and (last is None or d > last):
+            last = d
+    return last
+
+
+def cm_source_label(key):
+    return {
+        "mvrv": "CoinMetrics Community API — CapMVRVCur (시총 ÷ 실현시총, 일별)",
+        "mvrv_z": "CoinMetrics Community API — 시총·실현시총 유도 ÷ 전체 이력(2010-07-18~) 시총 모집단 σ",
+        "realized": "CoinMetrics Community API — PriceUSD ÷ CapMVRVCur + Binance 가격",
+        "nupl": "CoinMetrics Community API — 1 − 1 ÷ CapMVRVCur",
+    }[key]
+
+
+def build_onchain(ctx, cm):
+    """온체인 4지표를 ctx['onchain'] = {key: {pts, source, as_of}} 로 정리한다.
+
+    주 소스 CoinMetrics. CoinMetrics 호출이 실패했거나, BGeometrics 쪽 최신 날짜가
+    더 앞설 때만 BGeometrics 를 (4회 호출로) 확인해 실제로 더 최신이면 그것을 쓴다.
+    """
+    use_bgeo = cm is None
+    if cm is not None:
+        cached = _bgeo_cache_last()
+        if cached and cached > cm["last"]:
+            log(f"  bgeo 캐시 최신 {cached} > coinmetrics {cm['last']} → BGeometrics 최신 확인")
+            live_last = None
+            for key, (ep, _field) in ONCHAIN_BGEO.items():
+                try:
+                    raw, s = fetch_bgeo(ep)
+                    ctx["bgeo_" + key] = (raw, s)
+                    rows = to_json(raw) or []
+                    d = rows[-1].get("d") if rows else None
+                    if d:
+                        live_last = d if (live_last is None or d > live_last) else live_last
+                except Exception as e:
+                    log(f"  ! bgeo {ep}: {e}")
+                    ctx["bgeo_" + key] = (None, "fail")
+            if live_last and live_last > cm["last"]:
+                use_bgeo = True
+                log(f"  → BGeometrics 폴백 사용 ({live_last})")
+
+    onchain = {}
+    if use_bgeo:
+        for key, (ep, field) in ONCHAIN_BGEO.items():
+            if ("bgeo_" + key) not in ctx:
+                try:
+                    raw, s = fetch_bgeo(ep)
+                    ctx["bgeo_" + key] = (raw, s)
+                except Exception as e:
+                    log(f"  ! bgeo {ep}: {e}")
+                    ctx["bgeo_" + key] = (None, "fail")
+            pts, _, _ = _bgeo_pts(ctx, key, field)
+            pts = pts or []
+            onchain[key] = {"pts": pts, "source": ONCHAIN_LABEL_BGEO,
+                            "as_of": ms_to_day(pts[-1][0]) if pts else None}
+    else:
+        for key in ONCHAIN_KEYS:
+            pts = cm["series"][key]
+            onchain[key] = {"pts": pts, "source": cm_source_label(key),
+                            "as_of": ms_to_day(pts[-1][0]) if pts else None}
+    return onchain
+
+
 def fetch_etf_flows():
     data, _ = fetch_cached("farside_all.html", "https://farside.co.uk/bitcoin-etf-flow-all-data/",
                            ttl_hours=6, timeout=60)
@@ -1161,9 +1316,14 @@ def build_context(whale_days):
     ctx["dxy"] = fetch_dxy()
     ctx["gold"] = fetch_gold()
 
-    log("BGeometrics 온체인 지표 수집 (시간당 10회 제한)")
-    for key, ep in [("mvrv", "mvrv"), ("mvrvz", "mvrv-zscore"), ("realized", "realized-price"),
-                    ("nupl", "nupl"), ("pl", "profit-loss"), ("hodl", "hodl-waves-supply"),
+    log("온체인 지표 수집 — CoinMetrics Community API(주) / BGeometrics(폴백)")
+    cm = None
+    try:
+        cm = fetch_coinmetrics_onchain()
+    except Exception as e:
+        log(f"  ! coinmetrics 실패 → BGeometrics 폴백: {e}")
+    log("BGeometrics 온체인 지표 수집 — 공급·HODL·UTXO 5개 (하루 15회 한도)")
+    for key, ep in [("pl", "profit-loss"), ("hodl", "hodl-waves-supply"),
                     ("utxoloss", "utxos-in-loss-pct"), ("sprofit", "supply-profit"),
                     ("sloss", "supply-loss")]:
         try:
@@ -1173,6 +1333,7 @@ def build_context(whale_days):
         except Exception as e:
             log(f"  ! bgeo {ep}: {e}")
             ctx["bgeo_" + key] = (None, "fail")
+    ctx["onchain"] = build_onchain(ctx, cm)
 
     log(f"고래 CVD 수집 (최대 {whale_days}일, $1M~$10M 체결)")
     ctx["whale"], made, done = fetch_whale_cvd(whale_days)
@@ -1677,34 +1838,40 @@ def _bgeo_pts(ctx, key, prefer_field=None):
     return [[p["t"], p["v"]] for p in ser], src, meta
 
 
+def _onchain(ctx, key):
+    """ctx['onchain'] 에서 온체인 지표의 (시리즈, 소스 표기) 를 가져온다."""
+    slot = (ctx.get("onchain") or {}).get(key) or {}
+    return slot.get("pts") or [], slot.get("source") or ""
+
+
 def _missing(ident, key, title, desc, source):
     return {"id": ident, "key": key, "title": title, "desc": desc, "status": "missing",
             "source": source, "as_of": now_kst_str(),
             "badge": {"label": "데이터 없음", "value": None, "unit": ""},
             "stats": [], "chart": {"unit": "", "line": []},
-            "note": "무료 API(시간당 10회) 제한 또는 일시 장애로 이번 갱신에서 수집하지 못했습니다. "
+            "note": "온체인 소스(CoinMetrics·BGeometrics) 응답이 없어 이번 갱신에서 수집하지 못했습니다. "
                     "다음 실행에서 자동으로 재시도됩니다."}
 
 
 def ind_mvrv(ctx):
-    pts, src, meta = _bgeo_pts(ctx, "mvrv", "mvrv")
+    pts, source = _onchain(ctx, "mvrv")
     if not pts:
         return _missing(13, "mvrv", "BTC MVRV", "시가총액 ÷ 실현시가총액 — 사이클 고·저점 판독",
-                        "BGeometrics bitcoin-data.com")
+                        "CoinMetrics Community API (미응답)")
     s = [[p[0], r(p[1], 4)] for p in pts]
     cur = s[-1][1]
     return {
         "id": 13, "key": "mvrv", "title": "BTC MVRV",
         "desc": "시가총액 ÷ 실현시가총액. 1 아래는 역사적 바닥권, 3.5 위는 과열권",
-        "status": "direct", "source": "BGeometrics bitcoin-data.com (무료, 최근 4년)",
+        "status": "direct", "source": source,
         "as_of": ms_to_day(s[-1][0]),
         "badge": {"label": "MVRV", "value": r(cur, 3), "unit": "", "hint": _mvrv_zone(cur)},
         "stats": [{"label": "구간", "value": _mvrv_zone(cur)},
-                  {"label": "4년 최고", "value": f"{max(p[1] for p in s):.2f}"},
-                  {"label": "4년 최저", "value": f"{min(p[1] for p in s):.2f}"}],
+                  {"label": f"{ms_to_day(s[0][0])[:4]}년 이후 최고", "value": f"{max(p[1] for p in s):.2f}"},
+                  {"label": f"{ms_to_day(s[0][0])[:4]}년 이후 최저", "value": f"{min(p[1] for p in s):.2f}"}],
         "chart": {"unit": "", "log": False, "line": [{"name": "MVRV", "data": s, "color": "#ab47bc", "fill": True}],
                   "refs": [{"y": 1, "label": "1.0"}, {"y": 3.5, "label": "3.5"}]},
-        "note": "",
+        "note": "CoinMetrics CapMVRVCur. 실현시총은 시총 ÷ MVRV 로 유도했습니다.",
     }
 
 
@@ -1723,31 +1890,32 @@ def _mvrv_zone(v):
 
 
 def ind_mvrv_z(ctx):
-    pts, src, meta = _bgeo_pts(ctx, "mvrvz", "z")
+    pts, source = _onchain(ctx, "mvrv_z")
     if not pts:
         return _missing(14, "mvrv_z", "BTC MVRV Z-Score", "MVRV를 시총 표준편차로 표준화한 지표",
-                        "BGeometrics bitcoin-data.com")
+                        "CoinMetrics Community API (미응답)")
     s = [[p[0], r(p[1], 3)] for p in pts]
     cur = s[-1][1]
     return {
         "id": 14, "key": "mvrv_z", "title": "BTC MVRV Z-Score",
         "desc": "MVRV를 시가총액 표준편차로 나눈 값. 7 이상 극단 과열, 0 이하 바닥권",
-        "status": "direct", "source": "BGeometrics bitcoin-data.com (무료, 최근 4년)",
+        "status": "direct", "source": source,
         "as_of": ms_to_day(s[-1][0]),
         "badge": {"label": "Z-Score", "value": r(cur, 2), "unit": "",
                   "hint": "과열" if cur >= 7 else "바닥권" if cur <= 0 else "중립"},
-        "stats": [{"label": "4년 최고", "value": f"{max(p[1] for p in s):.2f}"},
-                  {"label": "4년 최저", "value": f"{min(p[1] for p in s):.2f}"}],
+        "stats": [{"label": f"{ms_to_day(s[0][0])[:4]}년 이후 최고", "value": f"{max(p[1] for p in s):.2f}"},
+                  {"label": f"{ms_to_day(s[0][0])[:4]}년 이후 최저", "value": f"{min(p[1] for p in s):.2f}"}],
         "chart": {"unit": "", "log": False, "line": [{"name": "MVRV Z", "data": s, "color": "#ec407a", "fill": True}],
                   "refs": [{"y": 0, "label": "0"}, {"y": 7, "label": "7"}]},
-        "note": "",
+        "note": "σ는 2010-07-18부터 전체 시총 이력의 모집단 표준편차(누적), 차트는 2015년 이후만 표시합니다.",
     }
 
 
 def ind_realized(ctx):
-    pts, src, meta = _bgeo_pts(ctx, "realized", "realizedPrice")
+    pts, source = _onchain(ctx, "realized")
     if not pts:
-        return _missing(15, "realized", "BTC 실현가격", "온체인 실현가격과 시장가격 비교", "BGeometrics bitcoin-data.com")
+        return _missing(15, "realized", "BTC 실현가격", "온체인 실현가격과 시장가격 비교",
+                        "CoinMetrics Community API (미응답)")
     dm = {ms_to_day(p[0]): p[1] for p in pts}
     close = {k: v for k, v in ctx["close_daily"].items() if k >= min(dm)}
     s = []
@@ -1759,7 +1927,7 @@ def ind_realized(ctx):
     return {
         "id": 15, "key": "realized", "title": "BTC 실현가격 (Realized Price)",
         "desc": "전체 보유자의 평균 취득원가. 시장가가 실현가격 아래면 대부분 손실 구간",
-        "status": "direct", "source": "BGeometrics bitcoin-data.com + Binance 가격",
+        "status": "direct", "source": source,
         "as_of": ms_to_day(cur[0]),
         "badge": {"label": "시장가 / 실현가격", "value": r(ratio, 1), "unit": "%",
                   "hint": "시장가가 실현가격 위" if (ratio or 0) > 0 else "시장가가 실현가격 아래"},
@@ -1835,9 +2003,9 @@ def ind_supply_pl(ctx):
 
 
 def ind_nupl(ctx):
-    pts, src, meta = _bgeo_pts(ctx, "nupl", "nupl")
+    pts, source = _onchain(ctx, "nupl")
     if not pts:
-        return _missing(18, "nupl", "BTC NUPL", "순미실현손익 / 시가총액", "BGeometrics bitcoin-data.com")
+        return _missing(18, "nupl", "BTC NUPL", "순미실현손익 / 시가총액", "CoinMetrics Community API (미응답)")
     s = [[p[0], r(p[1], 4)] for p in pts]
     cur = s[-1][1]
     zone = ("항복" if cur < 0 else "희망" if cur < 0.25 else "낙관" if cur < 0.5 else
@@ -1845,11 +2013,11 @@ def ind_nupl(ctx):
     return {
         "id": 18, "key": "nupl", "title": "BTC NUPL (순미실현손익)",
         "desc": "순미실현손익 ÷ 시가총액. 0 아래 항복, 0.75 위 탐욕",
-        "status": "direct", "source": "BGeometrics bitcoin-data.com (무료, 최근 4년)",
+        "status": "direct", "source": source,
         "as_of": ms_to_day(s[-1][0]),
         "badge": {"label": f"NUPL · {zone}", "value": r(cur, 3), "unit": "", "hint": ""},
         "stats": [{"label": "구간", "value": zone},
-                  {"label": "4년 최고", "value": f"{max(p[1] for p in s):.3f}"}],
+                  {"label": f"{ms_to_day(s[0][0])[:4]}년 이후 최고", "value": f"{max(p[1] for p in s):.3f}"}],
         "chart": {"unit": "", "log": False, "line": [{"name": "NUPL", "data": s, "color": "#ffca28", "fill": True}],
                   "refs": [{"y": 0, "label": "0"}, {"y": 0.75, "label": "0.75"}]},
         "note": "",
@@ -2327,7 +2495,7 @@ SOURCES = [
     {"name": "Coinbase Spot API", "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot", "role": "BTC/USD 실시간 2차 백업(브라우저 CORS 확인)", "status": "사용"},
     {"name": "Frankfurter (ECB)", "url": "https://api.frankfurter.app/", "role": "USD/KRW 일별 환율", "status": "사용"},
     {"name": "alternative.me", "url": "https://api.alternative.me/fng/", "role": "공포·탐욕 지수", "status": "사용"},
-    {"name": "BGeometrics bitcoin-data.com", "url": "https://bitcoin-data.com/", "role": "MVRV·NUPL·실현가격·공급·HODL", "status": "사용(무료 10회/시간)"},
+    {"name": "BGeometrics bitcoin-data.com", "url": "https://bitcoin-data.com/", "role": "공급·HODL Waves·UTXO 손실·이익/손실 공급 (MVRV 계열은 폴백)", "status": "사용(10회/시간·15회/일)"},
     {"name": "Farside Investors", "url": "https://farside.co.uk/bitcoin-etf-flow-all-data/", "role": "현물 ETF 순유입", "status": "사용"},
     {"name": "Nasdaq API (SPY)", "url": "https://api.nasdaq.com/", "role": "S&P500 대체(ETF)", "status": "사용"},
     {"name": "Yahoo Finance (^GSPC)", "url": "https://query1.finance.yahoo.com/", "role": "S&P500 원지수", "status": "HTTP 429 → Nasdaq SPY 대체"},
@@ -2341,7 +2509,7 @@ SOURCES = [
     {"name": "WSJ / Nasdaq (DXY)", "url": "https://www.wsj.com/market-data/quotes/index/DXY", "role": "달러인덱스", "status": "WSJ 401(DataDome) · Nasdaq 심볼 없음 → 미사용"},
     {"name": "FRED", "url": "https://fred.stlouisfed.org/", "role": "거시 지표", "status": "접속 차단(타임아웃) → 대체 소스 사용"},
     {"name": "Binance 현물 REST API", "url": "https://api.binance.com/", "role": "BTCUSDT 시세", "status": "지역차단(HTTP 451) → OKX·Binance Data Vision 대체"},
-    {"name": "CoinMetrics Community API", "url": "https://community-api.coinmetrics.io/", "role": "온체인", "status": "HTTP 403 → BGeometrics 대체"},
+    {"name": "CoinMetrics Community API", "url": "https://community-api.coinmetrics.io/", "role": "MVRV·MVRV Z-Score·실현가격·NUPL 주 소스 (CapMVRVCur·CapMrktCurUSD·PriceUSD, 무키)", "status": "사용"},
     {"name": "CoinGecko API", "url": "https://api.coingecko.com/", "role": "가격", "status": "키 요구(401) → 미사용"},
 ]
 
