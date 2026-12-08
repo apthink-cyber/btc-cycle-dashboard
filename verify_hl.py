@@ -161,7 +161,7 @@ with sync_playwright() as p:
     print("\n[4] 실시간 값 반영 (합성 BTC $200,000)")
     pg.evaluate("""() => {
       const L=window.BTCDASH_LIVE;
-      L.set({usd:200000, krw:265000000, usdt:1420, src:'OKX', srcLabel:'OKX BTC/USDT', open24:190000, kst:'10:30:00', at:Date.now()});
+      L.set({usd:200000, btc:265000000, bnb:200000, fx:(window.BTCDASH_LIVE.base()||{}).fx, btcOK:true, bnbOK:true, usdt:1420, src:'OKX', srcLabel:'OKX BTC/USDT', open24:190000, kst:'10:30:00', at:Date.now()});
     }""")
     pg.wait_for_timeout(600)
     r = pg.evaluate(PROBE, "rainbow")

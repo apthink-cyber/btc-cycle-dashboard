@@ -55,7 +55,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 - **26개 지표 카드**: 최신 값 배지, 보조 통계, 인터랙티브 차트, 실시간 등급 칩(`LIVE` / `LIVE·근사` / `일간`), 로그축 토글
   - **컨트롤은 상단 한 덩어리에 세 줄로 붙어 있습니다(2026-12-05 변경).** ① 위 줄 **`기간별 (나머지 25개 카드)`** 9종(`1일 · 1주일 · 1달 · 3달 · 6달 · 1년 · 3년 · 5년 · 전체`)은 카드 #2~#26의 계산 차트 표시 구간을 한 번에 바꾸고, S&P500·미10년물·달러·금의 TradingView 위젯 interval도 같이 바꿉니다. ② 둘째 줄 **`봉 단위 (BTC 대표)`** 7종(`1분봉 · 15분봉 · 1시간봉 · 4시간봉 · 1일봉 · 주봉 · 달봉` + `로그축`)은 대표 차트(#1)의 TradingView interval(1·15·60·240·D·W·M)만 바꿉니다. ③ 셋째 줄 **`말풍선 (전 차트 공통)`** `말풍선 ON / OFF` 토글은 아래 3-5. 모바일(390px)에서는 세 줄이 각각 가로 스크롤됩니다.
   - **카드별 개별 기간(2026-12-04 추가).** 카드 #2~#26 안에 각각 그 카드만의 기간 9종(`1일 · 1주일 · 1달 · 3달 · 6달 · 1년 · 3년 · 5년 · 전체`)이 들어 있습니다. 누르면 **그 카드만** 다시 그려지고(카드 상태 `CARDPERIOD[key]`, 초기값 = 글로벌 기간), 상단과 다른 기간이면 카드 캡션에 `· 개별` 과 바 안의 `개별` 칩이 붙습니다. 상단 글로벌 `기간별` 을 누르면 전 카드가 그 기간으로 **일괄 동기화**되고 `개별` 표시가 사라집니다. 대표 차트(#1)에는 이 버튼이 없고(상단 `봉 단위` 7종만), 사이클 표 카드도 표라서 기간 버튼이 없습니다(24개 카드에 9종씩). 모바일에서는 한 줄 가로 스크롤.
-  - **`1일`·`1주일`은 촘촘한 실시간 곡선**: BTC 분·시간봉(Kraken/Coinbase/OKX, 15m 96점·1h 168점)을 받아 가격 계열은 마지막 값에 BTC 가격비를 곱해 그리고, MVRV는 `MVRV×가격비`, NUPL은 `1−1/MVRV`, MVRV Z는 `z+(Δ가격)/σ` 로 다시 계산합니다. 김치프리미엄은 업비트 KRW-BTC 분봉 ÷ (USD 분봉 × 고정환율) 실데이터입니다. 이동평균·밴드처럼 천천히 변하는 계열은 마지막 값으로 평평하게 두고, 카드 캡션에 `15분봉 연동 근사` / `1시간봉 연동 근사` 를 표시합니다. 체결 틱마다 각 곡선의 마지막 점이 현재가로 움직입니다.
+  - **`1일`·`1주일`은 촘촘한 실시간 곡선**: BTC 분·시간봉(Kraken/Coinbase/OKX, 15m 96점·1h 168점)을 받아 가격 계열은 마지막 값에 BTC 가격비를 곱해 그리고, MVRV는 `MVRV×가격비`, NUPL은 `1−1/MVRV`, MVRV Z는 `z+(Δ가격)/σ` 로 다시 계산합니다. 김치프리미엄은 빗썸 10분봉(1일)·1시간봉(1주일) ÷ (바이낸스 5분봉·1시간봉 × 실시간 환율) 실데이터입니다. 이동평균·밴드처럼 천천히 변하는 계열은 마지막 값으로 평평하게 두고, 카드 캡션에 `15분봉 연동 근사` / `1시간봉 연동 근사` 를 표시합니다. 체결 틱마다 각 곡선의 마지막 점이 현재가로 움직입니다.
   - **카드별 가이드 블록(26개 전부)**: 제목 아래 `언제 보나` 1~2줄 + 🔴 **고점(과열·매도 참고)** / 🟢 **저점(침체·분할매수 참고)** 2열 박스 + 현재 값이 어느 영역인지 `현재 · 🔴 고점권 / 🟡 중립권 / 🟢 저점권` 칩. 배지 값이 실시간으로 바뀌면 칩도 따라 바뀝니다. 내용은 `index.html`의 `GUIDES`와 `update_data.py`의 `GUIDE`(→ `data.json indicators[].guide`)에 같이 들어 있어 매일 자동 갱신에도 덮어쓰이지 않습니다.
   - **📋 전체 지표 언제 보나 · 현재 위치 모아보기(2026-12-04 추가, 상단 컨트롤 바 바로 아래).** 26개 카드의 `언제 보나`·`현재 상태`·`🔴 고점 기준`·`🟢 저점 기준`을 한 표에 모아 보여 줍니다. **카드 안의 가이드 박스는 그대로 유지**되고, 이 섹션은 같은 `GUIDES`/`data.json` 문구와 같은 판정 함수(`guideZoneKind`)를 쓰므로 두 곳의 문구·판정이 어긋나지 않습니다.
     - 상태 칩 필터 `전체 / 🟢 저점·매수권 / 🟡 중립권 / 🔴 고점·과열권 / ⚪ 복합` — 칩의 숫자는 **지금 값 기준 실시간 집계**이고, 필터를 걸어 둔 상태에서 값이 바뀌면 행도 따라 빠지고 들어옵니다. 구역(`zone`)이 없는 복합 지표(대표 차트·해시리본·미국 매크로)는 `⚪ 복합`으로 모입니다.
@@ -77,8 +77,10 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | 용도 | 1순위 | 폴백 | 비고 |
 |---|---|---|---|
 | BTC/USD 현재가 | **Bitstamp WebSocket** `wss://ws.bitstamp.net` → `live_trades_btcusd` | REST 15초: OKX `ticker?instId=BTC-USDT` → Kraken `Ticker?pair=XBTUSD` → Coinbase `/v2/prices/BTC-USD/spot` | WebSocket 은 CORS 제한이 없어 대표 차트와 같은 거래소 체결가를 그대로 받습니다(2026-12-02 헤드리스 Chrome 실측: 초당 약 0.6건) |
-| BTC/KRW | Upbit `GET /v1/ticker?markets=KRW-BTC` | USD×은행환율 환산 | 15초 |
-| USD/KRW(시장) | Upbit `KRW-USDT` | — | 15초 |
+| BTC/KRW | **빗썸** `GET /public/ticker/BTC_KRW` | USD×환율 환산 | 15초 |
+| BTC/USDT | **바이낸스** `data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT` (`api.binance.com` 은 451 지역차단) | 빗썸 KRW÷환율 | 15초 |
+| USD/KRW(기준 환율) | `open.er-api.com/v6/latest/USD` | `@fawazahmed0/currency-api` → `data.json` ECB 환율 | 15초(고시는 일 1회) |
+| USD/KRW(시장) | 빗썸 `USDT_KRW` | — | 15초 |
 | 공포·탐욕 | alternative.me `fng/?limit=1` | `data.json` 값 유지 | 15초 |
 
 - **끊김 없는 체결 스트림**: Bitstamp `live_trades_btcusd` 로 체결가를 받아 BTC 현재가·대표 차트 마지막 봉·캘아웃을 갱신합니다.
@@ -86,7 +88,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 - **자동 재연결**: 연결이 끊기거나 90초간 조용하면 1→2→4…최대 30초 백오프로 다시 붙고, 그동안은 15초 REST 폴링이 가격을 채웁니다.
   REST 15초 폴링은 김치프리미엄·공포탐욕·24시간 변동률을 위해 계속 돕니다.
 - **탭 백그라운드**에서는 스트림과 폴링을 모두 멈추고, 복귀하면 즉시 스트림을 다시 열고 한 번 갱신하며 보고 있던 봉도 다시 받습니다(`visibilitychange` + `focus`).
-- **김치프리미엄 기준은 하나로 고정**: `업비트 KRW-BTC ÷ (BTC/USD × USD/KRW은행환율) − 1`. 환율은 `data.json meta.fx_usdkrw`(Frankfurter=ECB 고시, 카드에 기준일 표시)를 고정 사용해 과거 시계열과 같은 기준을 유지하고, 업비트 USDT 시장환율 기준 프리미엄을 보조 통계로 함께 표시합니다.
+- **김치프리미엄 = 빗썸 BTC/KRW ÷ (바이낸스 BTC/USDT × 실시간 USD/KRW) − 1**: 국내가는 빗썸, 해외가는 바이낸스, 환율은 `open.er-api.com`(실패 시 jsDelivr currency-api → `data.json` ECB 고시). 카드에 빗썸 BTC·바이낸스 BTC·기준 환율·빗썸 USDT 프리미엄을 함께 표시합니다. 과거 일봉은 최근 200일이 빗썸 24h 봉 × 바이낸스 일봉(KST 자정), 그 이전 구간은 빗썸 캔들 제공 한도(200일) 때문에 업비트 일봉 × 바이낸스 UTC 일봉으로 이어 그립니다(차이 보통 0.1~0.4%p).
 - **실시간으로 다시 계산되는 값**: BTC 원화·달러가, 24시간 변동률, 김치프리미엄, 25/200주선 괴리율(마지막 봉 종가를 실시간가로 치환), 월봉 볼린저 상단 대비, 사이클 고점 대비, 실현가격 대비, 회귀 적정가(뉴 레인보우·밸류에이션) 대비, 월간 RSI(이번 달 종가를 실시간가로 치환해 Wilder 재계산), 공포·탐욕.
 - 값이 갱신된 카드에는 제목 옆 `LIVE` 칩이 붙고, 칩에 마우스를 올리면 계산 기준(예: `200주선 $67,881`)과 소스·시각이 나옵니다. 온체인·ETF·매크로처럼 일별로만 갱신되는 지표는 `data.json` 값을 그대로 씁니다.
 - API가 모두 실패하면 값은 지우지 않고 마지막 성공값을 유지한 채 배지가 `캐시 · HH:MM:SS`(성공 이력 없으면 `오프라인 · data.json 값`)로 바뀝니다.
@@ -142,7 +144,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 | # | 지표 | 구현 | 데이터 소스 | 구분 |
 |---|---|---|---|---|
 | 26 | **BTC · Bitstamp BTC/USD** (대표 차트) | **TradingView Advanced Chart 위젯(BITSTAMP:BTCUSD)** + 카드 안 `봉 단위` 7종(1분봉~달봉). 위젯 아래에 같은 봉의 계산 캔들(EMA8·주봉 BMSB·고저점 캘아웃)과 체결 스트림 실시간 갱신 | TradingView 위젯 + Bitstamp 공개 OHLC API `api/v2/ohlc/btcusd`(일봉 2011-08-20~, 주봉, 분·시간봉) + Bitstamp WebSocket 체결 | 직접 계산 |
-| 1 | 김치프리미엄 | 업비트 BTC/KRW ÷ (OKX BTC/USDT × USD/KRW) − 1 | Upbit API · OKX API · Frankfurter(ECB) | 직접 계산 |
+| 1 | 김치프리미엄 | 빗썸 BTC/KRW ÷ (바이낸스 BTC/USDT × USD/KRW) − 1 | 빗썸 공개 API · 바이낸스(data-api.binance.vision) · Frankfurter(ECB) | 직접 계산 |
 | 2 | 6개월봉(H1/H2) | 월봉을 반기로 합성, 연속 상승/하락 반기 수 표시 | Binance 일봉 + Kraken 주봉 | 직접 계산 |
 | 3 | 월봉 + RSI(14) | Wilder RSI 직접 계산 | Binance/Kraken 월봉 | 직접 계산 |
 | 4 | 공포·탐욕 | 원본 지수 + 30일/1년/전체 평균 | alternative.me API | 직접 |
@@ -176,7 +178,7 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 
 | 원래 요구 | 이 환경에서의 상태 | 대신 쓴 것 |
 |---|---|---|
-| Binance 현물 REST API (`api.binance.com`) | **HTTP 451(지역 차단)** | OKX 공개 API(김치프리미엄·최근 시세), Binance Data Vision 공개 아카이브(캔들·aggTrades) |
+| Binance 현물 REST API (`api.binance.com`) | **HTTP 451(지역 차단)** | `data-api.binance.vision`(김치프리미엄 현재가·일봉·klines, CORS 허용), OKX 공개 API(최근 시세), Binance Data Vision 공개 아카이브(캔들·aggTrades) |
 | FRED (`fred.stlouisfed.org`) | 접속 차단(HTTP/2 오류·타임아웃) | CPI → BLS 공개 API, 기준금리 → NY Fed EFFR API, S&P500 → Nasdaq |
 | Yahoo Finance ^GSPC | HTTP 429(과다 요청) | Nasdaq SPY 일별 종가 → **S&P500 지수가 아닌 SPY ETF 가격**(지수의 약 1/10 수준). 카드에 명시 |
 | CoinMetrics Community API `CapRealUSD`(실현시총) | 무료 플랜 403(유료 지표) | 시총 ÷ MVRV 로 유도(같은 값, BGeometrics 대비 MVRV 평균오차 0.0016) |
@@ -203,9 +205,9 @@ python3 update_data.py          # 데이터 수집·계산 → data.json / data.
 한도에 걸리면 만료 캐시로 버팁니다. 그 사이 새로 받지 못한 지표는 카드에 `미연동`으로 표시되고
 다음 실행에서 자동 재시도됩니다. (한도 초과 시 응답 헤더 `X-RateLimit-Reset-Hour` 로 초기화 시각을 알려줍니다.)
 
-**김치프리미엄 환율**: ECB 기준 고시환율(Frankfurter)이라 주말·공휴일 값이 없습니다.
-카드의 실시간 값은 업비트 KRW-BTC를 (OKX BTC/USDT × 최근 환율)과 비교해 계산하며,
-업비트 USDT 원화가격 기준 프리미엄도 함께 표시합니다.
+**김치프리미엄 환율**: 과거 일봉은 ECB 기준 고시환율(Frankfurter)이라 주말·공휴일 값이 없습니다.
+카드의 실시간 값은 빗썸 BTC/KRW를 (바이낸스 BTC/USDT × 실시간 USD/KRW)과 비교해 계산하며,
+빗썸 USDT 원화가격 기준 프리미엄도 함께 표시합니다. 실시간 환율 API가 모두 실패하면 `data.json`의 ECB 환율로 계산하고 연동 실패를 표시합니다.
 
 **해시리본**: blockchain.info가 제공하는 최근 5년 해시레이트만 씁니다(전체 기간은 유료).
 

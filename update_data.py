@@ -15,7 +15,8 @@ data.json / data.js 를 생성한다. 더미 수치는 절대 만들지 않는�
 소스 요약
 ---------
 * 가격/캔들      : Binance Data Vision(공개 일봉 zip) + Kraken 공개 OHLC + blockchain.info
-* 김치프리미엄   : Upbit 공개 API(KRW-BTC, KRW-USDT) + OKX 공개 API + Frankfurter(ECB) USD/KRW
+* 김치프리미엄   : 빗썸 공개 API(BTC_KRW·USDT_KRW) + 바이낸스 data-api(BTCUSDT) + Frankfurter(ECB) USD/KRW
+                   (최근 200일 빗썸 일봉, 그 이전 구간은 업비트 일봉으로 이어 그림)
 * 공포·탐욕      : alternative.me API
 * 해시레이트     : blockchain.info charts API
 * 온체인(MVRV계) : CoinMetrics Community API(무키) — MVRV·MVRV Z·실현가격·NUPL
@@ -617,6 +618,73 @@ def fetch_upbit_daily(market, days=800):
     return out
 
 
+def fetch_bithumb_daily():
+    """빗썸 BTC_KRW 24시간 봉 (KST 일봉, 호출당 최대 200개)
+       · 공개 캔들 API 는 최근 200일까지만 주므로 오래된 구간은 Upbit 일봉을 쓴다
+       · 빗썸 봉 시각(t)은 '봉 마감 시각'(KST 00:00)이다"""
+    name = "bithumb_btc_krw_daily.json"
+    age = cache_age_hours(name)
+    if age is not None and (OFFLINE or age < 2):
+        return to_json(cache_file(name).read_bytes())
+    if OFFLINE and age is None:
+        return {}
+    out = {}
+    try:
+        data = http_get("https://api.bithumb.com/public/candlestick/BTC_KRW/24h", timeout=30)
+        d = to_json(data)
+        for c in (d.get("data") or []):
+            try:
+                t = int(c[0])
+                day = dt.datetime.fromtimestamp(t / 1000, KST).strftime("%Y-%m-%d")
+                out[day] = {"o": float(c[1]), "c": float(c[2]),
+                            "h": float(c[3]), "l": float(c[4]), "v": float(c[5])}
+            except Exception:
+                continue
+    except Exception as e:
+        log(f"  ! bithumb candles: {str(e)[:120]}")
+    if out:
+        cache_write(name, json.dumps(out).encode())
+        log(f"  bithumb: {len(out)}일 {min(out)} ~ {max(out)}")
+    elif age is not None:
+        return to_json(cache_file(name).read_bytes())
+    return out
+
+
+def fetch_binance_klines_daily(days=1000, tz=None):
+    """바이낸스 BTCUSDT 일봉 — data-api.binance.vision (api.binance.com 은 451 지역차단)
+       tz=9 이면 KST 자정 기준 봉(빗썸 24h 봉과 같은 경계)"""
+    name = f"binance_btcusdt_daily_{'kst' if tz == 9 else 'utc'}.json"
+    age = cache_age_hours(name)
+    if age is not None and (OFFLINE or age < 2):
+        return to_json(cache_file(name).read_bytes())
+    if OFFLINE and age is None:
+        return {}
+    out = {}
+    url = ("https://data-api.binance.vision/api/v3/klines"
+           f"?symbol=BTCUSDT&interval=1d&limit={min(int(days), 1000)}")
+    if tz:
+        url += f"&timeZone={tz}"
+    zone = dt.timezone(dt.timedelta(hours=tz)) if tz else dt.timezone.utc
+    try:
+        rows = to_json(http_get(url, timeout=30))
+        for k in (rows if isinstance(rows, list) else []):
+            try:
+                t = int(k[0])
+                day = dt.datetime.fromtimestamp(t / 1000, zone).strftime("%Y-%m-%d")
+                out[day] = {"o": float(k[1]), "c": float(k[4]),
+                            "h": float(k[2]), "l": float(k[3]), "v": float(k[5])}
+            except Exception:
+                continue
+    except Exception as e:
+        log(f"  ! binance klines (tz={tz}): {str(e)[:120]}")
+    if out:
+        cache_write(name, json.dumps(out).encode())
+        log(f"  binance(tz={tz or 'utc'}): {len(out)}일 {min(out)} ~ {max(out)}")
+    elif age is not None:
+        return to_json(cache_file(name).read_bytes())
+    return out
+
+
 def fetch_upbit_ticker(markets):
     data, _ = fetch_cached("upbit_ticker.json",
                            f"https://api.upbit.com/v1/ticker?markets={','.join(markets)}",
@@ -625,6 +693,44 @@ def fetch_upbit_ticker(markets):
     for c in to_json(data):
         out[c["market"]] = {"price": c["trade_price"], "ts": c["trade_timestamp"]}
     return out
+
+
+def fetch_bithumb_ticker():
+    """빗썸 현재가 — 김치프리미엄 국내가 기준 (BTC_KRW, USDT_KRW 개별 호출)"""
+    out = {}
+    for cur in ("BTC", "USDT"):
+        try:
+            data, _ = fetch_cached(f"bithumb_ticker_{cur.lower()}.json",
+                                   f"https://api.bithumb.com/public/ticker/{cur}_KRW",
+                                   ttl_hours=0.02)
+            d = to_json(data)
+            if str(d.get("status")) != "0000":
+                continue
+            v = d.get("data") or {}
+            if not v.get("closing_price"):
+                continue
+            out[cur] = {"price": float(v["closing_price"]),
+                        "prev": float(v.get("prev_closing_price") or 0) or None,
+                        "ts": int(v.get("date") or 0)}
+        except Exception as e:
+            log(f"  ! bithumb ticker {cur}: {str(e)[:100]}")
+    return out
+
+
+def fetch_binance_ticker():
+    """바이낸스 현재가·24시간 통계 (data-api.binance.vision, CORS 허용)"""
+    data, _ = fetch_cached("binance_ticker.json",
+                           "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
+                           ttl_hours=0.02)
+    d = to_json(data)
+    px = d.get("lastPrice")
+    if not px:
+        return None
+    return {"price": float(px), "open24": float(d.get("openPrice") or 0) or None,
+            "high24": float(d.get("highPrice") or 0) or None,
+            "low24": float(d.get("lowPrice") or 0) or None,
+            "chg24": float(d.get("priceChangePercent") or 0),
+            "ts": int(d.get("closeTime") or 0)}
 
 
 def fetch_okx_daily(days=800):
@@ -1289,15 +1395,23 @@ def build_context(whale_days):
         else:
             log(f"  {tf}: 봉 없음")
 
-    log("Upbit / OKX / 환율 수집 (김치프리미엄)")
+    log("빗썸 / 바이낸스 / 환율 수집 (김치프리미엄)")
+    ctx["bithumb"] = fetch_bithumb_daily()
+    ctx["binance_kst"] = fetch_binance_klines_daily(days=1000, tz=9)
+    ctx["binance_utc"] = fetch_binance_klines_daily(days=1000, tz=None)
     ctx["upbit_btc"] = fetch_upbit_daily("KRW-BTC", days=800)
     ctx["upbit_usdt"] = fetch_upbit_daily("KRW-USDT", days=800)
     ctx["okx"] = fetch_okx_daily(days=800)
     try:
-        ctx["ticker"] = fetch_upbit_ticker(["KRW-BTC", "KRW-USDT", "USDT-BTC"])
+        ctx["ticker"] = fetch_bithumb_ticker()
     except Exception as e:
-        log(f"  ! upbit ticker: {e}")
+        log(f"  ! bithumb ticker: {e}")
         ctx["ticker"] = {}
+    try:
+        ctx["binance_tk"] = fetch_binance_ticker()
+    except Exception as e:
+        log(f"  ! binance ticker: {e}")
+        ctx["binance_tk"] = None
     try:
         ctx["fx"] = fetch_fx("2020-01-01")
     except Exception as e:
@@ -1347,52 +1461,70 @@ def now_kst_str():
 
 
 def ind_kimchi(ctx):
-    okx = ctx["okx"]
-    up = ctx["upbit_btc"]
-    fx = ctx["fx"]
-    series_pts = []
-    for d in sorted(up):
-        if d not in okx or d not in fx:
+    """김치프리미엄 = 빗썸 BTC/KRW ÷ (바이낸스 BTC/USDT × USD/KRW) − 1
+       · 최근 200일: 빗썸 24h 봉(KST 자정) × 바이낸스 KST 일봉 — 같은 경계로 맞춤
+       · 그 이전  : 빗썸 공개 캔들은 200일까지만 제공 → 업비트 일봉(UTC) × 바이낸스 UTC 일봉
+       · 환율     : Frankfurter(ECB) 일별 USD/KRW"""
+    bith = ctx.get("bithumb") or {}
+    bnk = ctx.get("binance_kst") or {}
+    up = ctx.get("upbit_btc") or {}
+    bnu = ctx.get("binance_utc") or {}
+    okx = ctx.get("okx") or {}
+    fx = ctx.get("fx") or {}
+
+    pts = {}
+    cut_day = min(bith) if bith else None
+    for d in bith:                                     # 최근 200일 (빗썸 × 바이낸스 KST)
+        if d in bnk and d in fx and bnk[d]["c"]:
+            prem = (bith[d]["c"] / (bnk[d]["c"] * fx[d]) - 1) * 100
+            pts[d] = r(prem, 3)
+    for d in up:                                       # 그 이전 (업비트 × 바이낸스 UTC)
+        if cut_day and d >= cut_day:
             continue
-        prem = (up[d]["c"] / (okx[d]["c"] * fx[d]) - 1) * 100
-        series_pts.append([day_ms(d), r(prem, 3)])
-    series_pts = [p for p in series_pts if p[0] >= day_ms("2024-01-01")]
-    # 현재값
-    tk = ctx.get("ticker", {})
-    cur = None
-    fx_last = None
-    if tk.get("KRW-BTC"):
-        upbit_px = tk["KRW-BTC"]["price"]
-        fx_last = tk.get("KRW-USDT", {}).get("price") or (sorted(fx.items())[-1][1] if fx else None)
-        okx_last = max(okx) if okx else None
-        if okx_last and fx_last:
-            cur = (upbit_px / (okx[okx_last]["c"] * fx_last) - 1) * 100
-            cur_usd = okx[okx_last]["c"]
-        else:
-            cur_usd = None
-    else:
-        upbit_px = cur_usd = None
+        if d not in fx:
+            continue
+        usd = bnu.get(d) or okx.get(d)
+        if not usd or not usd["c"]:
+            continue
+        prem = (up[d]["c"] / (usd["c"] * fx[d]) - 1) * 100
+        pts[d] = r(prem, 3)
+    series_pts = [[day_ms(d), v] for d, v in sorted(pts.items())
+                  if v is not None and day_ms(d) >= day_ms("2024-01-01")]
+
+    # 현재값 — 빗썸 KRW 티커 ÷ (바이낸스 USDT 티커 × ECB 환율)
+    tk = ctx.get("ticker", {}) or {}
+    bnb = ctx.get("binance_tk") or {}
     bank_fx = sorted(fx.items())[-1] if fx else None
-    bank_prem = None
-    if upbit_px and cur_usd and bank_fx:
-        bank_prem = (upbit_px / (cur_usd * bank_fx[1]) - 1) * 100
+    bith_px = (tk.get("BTC") or {}).get("price")
+    bnb_px = bnb.get("price")
+    usdt_px = (tk.get("USDT") or {}).get("price")
+    prem_now = None
+    if bith_px and bnb_px and bank_fx:
+        prem_now = (bith_px / (bnb_px * bank_fx[1]) - 1) * 100
+    usdt_prem = ((usdt_px / bank_fx[1] - 1) * 100) if (usdt_px and bank_fx) else None
     last_ser = series_pts[-1][1] if series_pts else None
+    shown = prem_now if prem_now is not None else last_ser
+    if not bith_px and series_pts:
+        bith_px = up.get(max(up))["c"] if up else None
     return {
         "id": 1, "key": "kimchi", "title": "BTC 김치프리미엄",
-        "desc": "업비트 BTC/KRW 가격 ÷ (OKX BTC/USDT × USD/KRW) − 1",
+        "desc": "빗썸 BTC/KRW ÷ (바이낸스 BTC/USDT × USD/KRW) − 1",
         "status": "direct",
-        "source": "Upbit API · OKX API · Frankfurter(ECB) USD/KRW",
+        "source": "빗썸 공개 API · 바이낸스(data-api.binance.vision) · Frankfurter(ECB) USD/KRW",
         "as_of": now_kst_str(),
-        "badge": {"label": "프리미엄", "value": r(bank_prem, 2), "unit": "%", "hint": "은행 환율 기준"},
+        "badge": {"label": "프리미엄", "value": r(shown, 2), "unit": "%", "hint": "빗썸 ÷ 바이낸스 기준"},
         "stats": [
-            {"label": "업비트 BTC", "value": f"{upbit_px:,.0f}원" if upbit_px else "-"},
-            {"label": "OKX BTC/USDT", "value": f"${cur_usd:,.0f}" if cur_usd else "-"},
-            {"label": "USD/KRW(은행환율)", "value": f"{bank_fx[1]:,.2f}" if bank_fx else "-", "sub": bank_fx[0] if bank_fx else ""},
-            {"label": "업비트 USDT 프리미엄", "value": f"{(upbit_px and fx_last and ((tk.get('KRW-USDT',{}).get('price',0)/(bank_fx[1] if bank_fx else 1)-1)*100)):.2f}%" if bank_fx and tk.get("KRW-USDT") else "-"},
+            {"label": "빗썸 BTC", "value": f"{bith_px:,.0f}원" if bith_px else "-"},
+            {"label": "바이낸스 BTC", "value": f"${bnb_px:,.2f}" if bnb_px else "-"},
+            {"label": "USD/KRW(기준 환율)", "value": f"{bank_fx[1]:,.2f}" if bank_fx else "-", "sub": bank_fx[0] if bank_fx else ""},
+            {"label": "빗썸 USDT 프리미엄", "value": f"{usdt_prem:.2f}%" if usdt_prem is not None else "-"},
         ],
         "chart": {"unit": "%", "line": [{"name": "김치프리미엄(%)", "data": series_pts, "color": "#f7931a", "fill": True}],
                   "refs": [{"y": 0, "label": "0%"}], "zero": True},
-        "note": "최근 2년 구간(OKX 일봉 제공 범위)을 표시합니다. 은행환율은 ECB 기준 고시환율(주말·휴일 결측)이며, 장중 실시간 값은 업비트 USDT 원화가격 기준으로도 볼 수 있습니다.",
+        "note": ("실시간 값은 빗썸 BTC ÷ (바이낸스 BTC × 실시간 USD/KRW) 로 계산합니다. "
+                 "과거 일봉은 최근 200일이 빗썸 24h 봉 × 바이낸스 일봉(KST 자정 기준), "
+                 "그 이전 구간은 빗썸 공개 캔들 제공 한도(200일) 때문에 업비트 일봉 × 바이낸스 UTC 일봉으로 이어 그린 값입니다"
+                 "(두 구간 차이는 보통 0.1~0.4%p). 환율은 ECB 기준 고시환율(주말·휴일 결측)입니다."),
     }
 
 
@@ -2489,8 +2621,11 @@ SOURCES = [
     {"name": "Binance Data Vision (일봉 klines)", "url": "https://data.binance.vision/", "role": "BTC 가격·캔들·고래 CVD", "status": "사용"},
     {"name": "Kraken 공개 OHLC", "url": "https://api.kraken.com/0/public/OHLC", "role": "2013~2017 주봉 OHLC 보강", "status": "사용"},
     {"name": "blockchain.info Charts API", "url": "https://api.blockchain.info/charts/", "role": "2010~2017 종가, 해시레이트", "status": "사용"},
-    {"name": "Upbit 공개 API", "url": "https://api.upbit.com/", "role": "BTC/KRW, USDT/KRW (일별 + 브라우저 실시간 티커)", "status": "사용"},
+    {"name": "빗썸 공개 API", "url": "https://api.bithumb.com/public/ticker/BTC_KRW", "role": "BTC/KRW 현재가·24h 봉(김치프리미엄 국내가 기준, 일별 + 브라우저 실시간 티커)", "status": "사용"},
+    {"name": "바이낸스 Data API", "url": "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT", "role": "BTC/USDT 현재가·24h 통계·일봉(KST/UTC) — 김치프리미엄 해외가 기준(브라우저 CORS 확인)", "status": "사용"},
+    {"name": "Upbit 공개 API", "url": "https://api.upbit.com/", "role": "김치프리미엄 과거 구간(최근 200일 이전) BTC/KRW 일봉 — 빗썸 캔들 200일 한계 보완", "status": "사용"},
     {"name": "OKX 공개 API", "url": "https://www.okx.com/api/v5/market/history-candles", "role": "BTC/USDT (바이낸스 현물 API 지역차단 451 대체) + 실시간 티커(브라우저 CORS 확인)", "status": "사용"},
+    {"name": "open.er-api.com / currency-api", "url": "https://open.er-api.com/v6/latest/USD", "role": "브라우저용 USD/KRW 환율(일 1회 고시) — 김치프리미엄 실시간 계산(실패 시 data.json ECB 환율)", "status": "사용"},
     {"name": "Kraken 공개 Ticker", "url": "https://api.kraken.com/0/public/Ticker?pair=XBTUSD", "role": "BTC/USD 실시간 1차 백업(브라우저 CORS 확인)", "status": "사용"},
     {"name": "Coinbase Spot API", "url": "https://api.coinbase.com/v2/prices/BTC-USD/spot", "role": "BTC/USD 실시간 2차 백업(브라우저 CORS 확인)", "status": "사용"},
     {"name": "Frankfurter (ECB)", "url": "https://api.frankfurter.app/", "role": "USD/KRW 일별 환율", "status": "사용"},
@@ -2651,8 +2786,8 @@ def main():
     for ind in inds:
         if ind.get("key") in GUIDE:
             ind["guide"] = GUIDE[ind["key"]]
-    upbit_now = (ctx.get("ticker", {}).get("KRW-BTC") or {}).get("price")
-    ctx_price = {"usd": ctx["close_daily"][max(ctx["close_daily"])], "krw": upbit_now,
+    bith_now = (ctx.get("ticker", {}).get("BTC") or {}).get("price")
+    ctx_price = {"usd": ctx["close_daily"][max(ctx["close_daily"])], "krw": bith_now,
                  "asof": max(ctx["close_daily"])}
     kpi = build_kpi(inds, ctx_price)
     missing = [i["title"] for i in inds if i["status"] in ("missing", "partial")]
