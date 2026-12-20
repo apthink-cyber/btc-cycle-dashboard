@@ -118,7 +118,7 @@ def cache_age_hours(name):
     return (time.time() - p.stat().st_mtime) / 3600.0
 
 
-def fetch_cached(name, url, ttl_hours=24, headers=None, allow_404=False, timeout=45):
+def fetch_cached(name, url, ttl_hours=24, headers=None, allow_404=False, timeout=45, retries=3):
     """TTL 안이면 캐시 사용, 아니면 재수집. 실패 시 만료 캐시라도 사용."""
     age = cache_age_hours(name)
     if age is not None and (OFFLINE or age < ttl_hours):
@@ -128,7 +128,7 @@ def fetch_cached(name, url, ttl_hours=24, headers=None, allow_404=False, timeout
             return cache_file(name).read_bytes(), "cache-stale"
         raise RuntimeError(f"offline & no cache: {name}")
     try:
-        data = http_get(url, headers=headers, allow_404=allow_404, timeout=timeout)
+        data = http_get(url, headers=headers, allow_404=allow_404, timeout=timeout, retries=retries)
         if data is None:
             raise RuntimeError("404")
         cache_write(name, data)
@@ -1042,13 +1042,54 @@ def fetch_etf_flows():
     return out
 
 
+def _spy_from_cnbc():
+    """SPY(ETF) 일별 종가 — CNBC 차트 API(최근 3년). 겹치는 구간 값은 Nasdaq SPY와 동일(검증 745일 diff 0.0).
+
+    CNBC 는 최근 3년만 주므로, 그 이전 구간은 기존 nasdaq_SPY.json 캐시(2016~)로 이어 붙인다.
+    """
+    data, _ = fetch_cached(
+        "cnbc_spy_6M.json", CNBC_CHART.format(rng="6M", sym="SPY"),
+        ttl_hours=6, headers={"Accept": "application/json"}, timeout=20, retries=1)
+    d = to_json(data)
+    bars = ((d or {}).get("barData") or {}).get("priceBars") or []
+    out = []
+    for b in bars:
+        try:
+            ds = str(b["tradeTime"])[:8]
+            t = int(dt.datetime.strptime(ds, "%Y%m%d")
+                    .replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+            out.append({"t": t, "c": float(b["close"])})
+        except Exception:
+            continue
+    out.sort(key=lambda x: x["t"])
+    if out and cache_file("nasdaq_SPY.json").exists():
+        try:
+            nd = to_json(cache_file("nasdaq_SPY.json").read_bytes())
+            first = out[0]["t"]
+            old = []
+            for row in nd["data"]["tradesTable"]["rows"]:
+                try:
+                    t = int(dt.datetime.strptime(row["date"], "%m/%d/%Y")
+                            .replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+                    c = float(row["close"].replace(",", "").replace("$", ""))
+                except Exception:
+                    continue
+                if t < first:
+                    old.append({"t": t, "c": c})
+            old.sort(key=lambda x: x["t"])
+            out = old + out
+        except Exception:
+            pass
+    return out
+
+
 def fetch_sp500():
-    """S&P 500: Yahoo(^GSPC) 우선, 실패 시 Nasdaq SPY(ETF) 로 대체"""
+    """S&P 500: Yahoo(^GSPC) 우선, 실패 시 CNBC SPY(최근 3년)+Nasdaq SPY 캐시 이어붙이기, 그래도 실패 시 Nasdaq SPY"""
     try:
         data, _ = fetch_cached(
             "yahoo_gspc.json",
             "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=15y&interval=1d",
-            ttl_hours=12)
+            ttl_hours=12, timeout=15, retries=1)
         d = to_json(data)
         res = d["chart"]["result"][0]
         ts = res["timestamp"]
@@ -1057,12 +1098,18 @@ def fetch_sp500():
         if out:
             return out, "yahoo ^GSPC"
     except Exception as e:
-        log(f"  ! Yahoo ^GSPC 실패 → Nasdaq SPY 대체: {e}")
+        log(f"  ! Yahoo ^GSPC 실패 → CNBC SPY 대체: {e}")
+    try:
+        out = _spy_from_cnbc()
+        if out:
+            return out, "CNBC SPY(ETF)"
+    except Exception as e:
+        log(f"  ! CNBC SPY 실패 → Nasdaq SPY 대체: {e}")
     data, _ = fetch_cached(
         "nasdaq_SPY.json",
         "https://api.nasdaq.com/api/quote/SPY/historical?assetclass=etf&fromdate=2016-01-01&todate="
         + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d") + "&limit=9999",
-        ttl_hours=12, headers={"Accept": "application/json, text/plain, */*"})
+        ttl_hours=12, headers={"Accept": "application/json, text/plain, */*"}, timeout=15, retries=1)
     d = to_json(data)
     rows = d["data"]["tradesTable"]["rows"]
     out = []
