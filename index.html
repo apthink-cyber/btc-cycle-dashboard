@@ -186,8 +186,12 @@ html[data-theme="light"] .gsumf[data-f="hot"].on{color:#c62828}
 .gsum.collapsed .gsumbody{display:none}
 .gsumcols,.gsumrow{display:grid;
   grid-template-columns:44px minmax(0,1.1fr) 128px minmax(0,1fr) minmax(0,1fr);
-  grid-template-areas:"n name state hot cold" "n use state hot cold";
+  grid-template-areas:"n name state hot cold" "n why state hot cold" "n use state hot cold";
   gap:2px 12px;align-items:start}
+.gsumrow .gwhy{grid-area:why;font-size:10.5px;color:var(--dim);line-height:1.35;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsumrow .gwhy b{color:var(--orange);font-weight:700}
+.gsumrow .gwhy.fixed{color:var(--muted)}
 .gsumcols{grid-template-areas:none;padding:8px 8px 6px;border-bottom:1px solid var(--border);
   font-size:10.5px;color:var(--dim);font-weight:600;letter-spacing:.1px}
 .gsumcols .ghot{color:#ef5350}.gsumcols .gcold{color:#26a69a}
@@ -211,6 +215,20 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
 .gsumrow .ghot i,.gsumrow .gcold i{display:none;font-style:normal;font-weight:700;margin-right:4px}
 .gsumrow .ghot i{color:#ff8a80}.gsumrow .gcold i{color:#69f0ae}
 .gsumrow.hide{display:none}
+/* ---- 현재 시점 중요도 순 동적 정렬 (RANK) ---- */
+.gsumresort{flex:0 0 auto}
+.gsumresort.dirty,.rankhead .rankbtn.dirty{background:rgba(247,147,26,.16);border-color:var(--orange);color:var(--orange);font-weight:700}
+.rankhead{text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--text);font-weight:700;gap:8px}
+.rankhead .ranksub{font-size:11px;font-weight:500;color:var(--dim);letter-spacing:0}
+.rankhead .rline{flex:1;height:1px;background:var(--border);min-width:10px}
+.rankhead .rnote{font-size:10.8px;font-weight:500;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.rankhead .rankbtn{flex:0 0 auto;padding:4px 10px;font-size:11.5px;border-radius:8px}
+.rankline{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.45;word-break:keep-all}
+.rankline .rscore b{color:var(--orange);font-weight:700}
+.rankline .rsep{color:var(--dim);margin:0 4px}
+.rankline .rmeta{color:var(--dim);font-weight:600}
+.rankline .rwhy{display:inline;color:var(--muted);margin-left:6px}
+.rankline.fixed .rscore b{color:var(--muted)}
 .gsumempty{padding:18px 12px;text-align:center;color:var(--dim);font-size:12px;display:none}
 .gsumempty.on{display:block}
 .card.jump{outline:2px solid var(--orange);outline-offset:3px}
@@ -222,9 +240,11 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
   .gsumcols{display:none}
   .gsumbody{padding:0 4px 6px}
   .gsumrow{grid-template-columns:38px minmax(0,1fr) auto;
-    grid-template-areas:"n name state" "n use use" "n hot hot" "n cold cold";
+    grid-template-areas:"n name state" "n why why" "n use use" "n hot hot" "n cold cold";
     gap:3px 8px;padding:9px 7px}
   .gsumrow .gname{white-space:normal;overflow:visible}
+  .gsumrow .gwhy{white-space:normal;overflow:visible}
+  .rankline .rwhy{display:block;margin-left:0}
   .gsumrow .gstate{align-items:flex-end}
   .gsumrow .ghot,.gsumrow .gcold{border-left:0;padding-left:0}
   .gsumrow .ghot i,.gsumrow .gcold i{display:inline}
@@ -238,7 +258,12 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
   .gsumttl .gsumsub{display:none}
   .gsumttl .gsumttlext{display:none}
   .gsumshown{display:none}
-  .gsumtoggle{order:2;padding:4px 10px;font-size:11px;border-radius:7px}
+  .gsumtoggle{order:3;padding:4px 10px;font-size:11px;border-radius:7px}
+  .gsumresort{order:2;padding:4px 8px;font-size:11px;border-radius:7px}
+  .gsumresort .rlbl{display:none}
+  .rankhead{flex-wrap:wrap;gap:4px 8px;font-size:12.5px}
+  .rankhead .ranksub,.rankhead .rnote{display:none}
+  .rankhead .rankbtn{padding:3px 8px;font-size:11px}
   .gsumfilters{order:3;flex:1 1 100%;flex-wrap:nowrap;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;
     scrollbar-width:none;padding-bottom:1px}
   .gsumfilters::-webkit-scrollbar{display:none}
@@ -344,10 +369,11 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
     <div class="gsumhead">
       <div class="gsumttl">
         <b id="gsum-title">📋 전체 지표 언제 보나<span class="gsumttlext"> · 현재 위치 모아보기</span></b>
-        <span class="gsumsub">#1~#26 카드의 <b>언제 보나</b>·<b>고점/저점 기준</b>을 한곳에 · <b>현재 상태</b>는 실시간 값으로 갱신 · 행을 누르면 그 카드로 이동</span>
+        <span class="gsumsub">현재 시점 <b>중요도 순 #1~#26</b> 자동 정렬 · <b>언제 보나</b>·<b>고점/저점 기준</b>을 한곳에 · <b>현재 상태</b>는 실시간 값으로 갱신 · 행을 누르면 그 카드로 이동</span>
       </div>
       <div class="gsumfilters" id="gsum-filter" role="group" aria-label="현재 상태 필터"></div>
       <span class="gsumshown" id="gsum-shown"></span>
+      <button class="btn gsumresort" id="gsum-resort" type="button" title="현재 값·임계 근접도로 중요도 점수를 다시 계산해 #2~#26 순서를 바꿉니다">🔄<span class="rlbl"> 재정렬</span></button>
       <button class="btn gsumtoggle" id="gsum-toggle" type="button" aria-expanded="true" aria-controls="gsum-body">▴ 접기</button>
     </div>
     <div class="gsumbody" id="gsum-body">
@@ -370,7 +396,10 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
       상단 <b>기간별</b>을 누르면 <b>모든 카드가 그 기간으로 일괄 동기화</b>되고,
       <b>카드 안의 기간 버튼</b>을 누르면 <b>그 카드만</b> 그 기간으로 바뀝니다(카드 안 '개별' 표시).
       TradingView 위젯이 들어간 카드(S&P500·미10년물·달러·금)도 그 카드의 기간을 누르면
-      그 카드 위젯 interval만 바뀝니다. 사이클 표 카드는 기간 선택이 없는 표입니다.
+      그 카드 위젯 interval만 바뀝니다. 사이클 표 카드는 기간 선택이 없는 표입니다.<br>
+      <b>#1</b> 대표 차트는 항상 고정이고, 나머지 25개 지표는 <b>현재 상태(🔴 고점·과열 / 🟢 저점·매수권 / 🟡 중립)의 임계 근접도·거시/온체인 국면 가중치</b>로 매번 점수를 계산해
+      <b>중요도 높은 순으로 #2~#26</b> 번호를 자동으로 매깁니다(카드·상단 표 같은 순서).
+      순서는 처음 열 때·<b>데이터 다시 읽기</b>·<b>🔄 재정렬</b>을 누를 때 반영되고, 보는 도중 실시간 값으로 순위가 바뀌면 카드를 튀게 하지 않고 <b>재정렬</b> 버튼에 변경 건수만 알려 줍니다.<br>
       <b>1일·1주일</b>은 BTC 분·시간봉(Kraken/Coinbase/OKX)·빗썸 10분봉·바이낸스 5분봉을 붙여 촘촘한 곡선으로 다시 그리고,
       체결 스트림 틱마다 마지막 값이 움직입니다(온체인 일간 지표는 BTC 가격 연동 근사).</div>
     <div style="margin-top:6px">값은 모두 공개 API 원자료로 계산되며, 각 카드의 출처·기준일·정확도 구분을 확인하세요.
@@ -385,18 +414,16 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
 /* 데이터 로드                                                         */
 /* ------------------------------------------------------------------ */
 const STATUS_LABEL = {direct:"직접 계산", proxy:"근사·대체", partial:"부분 수집", missing:"미연동"};
-/* 카드 배치: 1순위 매크로 → 2순위 수급·온체인 → 3순위 추세 → 4순위 장기 사이클.
-   화면에 보이는 순서 그대로 #1(대표 차트)~#26 으로 번호를 매긴다(render 에서 순서대로 부여).
-   짝수 칸이 안 맞는 섹션은 WIDE 카드로 한 줄을 채워 행이 비지 않게 한다. */
+/* 화면 배치: #1 대표 차트(고정) → #2~#26 현재 시점 중요도 순 동적 정렬.
+   예전의 정적 구분(1순위·매크로 / 2순위 …)을 없애고, 나머지 25개 지표를
+   현재 값·상태(🔴/🟢/🟡)·임계 근접도·국면 가중치로 매번 점수를 계산해
+   높은 순으로 번호(#2~#26)를 매긴다(render 시작 시 RANK.rows 계산). */
 const GROUPS = [
-  {id:"hero", title:"대표 차트 · TradingView BITSTAMP:BTCUSD (봉 단위 7종 · 실시간)", ids:[26]},
-  {id:"macro", title:"1순위 · 매크로 · 선행 유동성", ids:[23,24,25,22], grid:"g3"},
-  {id:"flow_onchain", title:"2순위 · 실시간 수급 · 바닥 확인 온체인", ids:[20,15,13,14,18,17,16,21]},
-  {id:"trend", title:"3순위 · 추세 · 채굴자 · 심리", ids:[8,9,4,1,7]},
-  {id:"cycle", title:"4순위 · 장기 사이클 배경", ids:[11,3,5,2,6,19,10,12]}
+  {id:"hero", title:"기준 차트 · 대표 차트 · TradingView BITSTAMP:BTCUSD (봉 단위 7종 · 실시간)", ids:[26]},
+  {id:"ranked", title:"현재 시점 중요도 순 · 상황에 따라 자동 정렬", dynamic:true}
 ];
-/* 전체폭으로 두는 카드 (표·밴드·보조 패널이 넓어야 읽히는 것) */
-const WIDE = new Set(["tv_bitstamp","macro","cycles","ma25_macd","valuations"]);
+/* 전체폭 카드: 한 줄 전체를 쓰는 대표 차트만 (동적 정렬 그리드는 2열 등폭) */
+const WIDE = new Set(["tv_bitstamp"]);
 let DATA = null;
 const CHART_COLORS = ["#5c6bc0","#7e57c2","#ab47bc","#ec407a","#ef5350","#ffa726","#ffca28","#9ccc65","#26a69a","#29b6f6"];
 
@@ -1794,6 +1821,7 @@ function updateGuideZones(){
     }
   });
   updateSummaryZones();
+  try{ syncRankUI(); }catch(e){ console.warn("중요도 순위 갱신 실패", e); }
 }
 /* 카드와 상단 모아보기가 같은 판정을 쓰도록 분리한 판정 함수 */
 function guideZoneKind(key){
@@ -1809,6 +1837,275 @@ function zonePillText(kind, key, compact){
   const b1=document.getElementById("b1-"+key), b2=document.getElementById("b2-"+key);
   const txt = (((b1&&b1.textContent)||"")+" "+((b2&&b2.textContent)||"")).replace(/\s+/g," ").trim();
   return txt ? ("현재 · "+txt).slice(0,30) : "현재 · 복합 지표";
+}
+
+/* ------------------------------------------------------------------ */
+/* 현재 시점 중요도 순 동적 정렬 (RANK)                                   */
+/*   #1 대표 차트(tv_bitstamp)는 항상 고정.                               */
+/*   #2~#26 은 지표마다 '지금 행동을 결정하는 정도'를 점수로 계산한다.      */
+/*     점수 = 국면 가중치(w) × (                                        */
+/*        🔴/🟢 임계 진입 : 58 + 12 × 안쪽 깊이(0~1)                    */
+/*        🟡 중립         : 14 + 44 × 임계 근접도(0~1) + 임박 보너스 +4  */
+/*        ⚪ 복합          : 해시리본·매크로 고정 룰                      */
+/*     )                                                               */
+/*   · 임계 근접도 = 1 − (임계까지 거리 ÷ (근접창 × hot~cold 폭))          */
+/*   · 근접창 기본 0.12, 분포가 넓은 월봉 RSI·손실 UTXO 는 0.22           */
+/*   · 값은 실시간으로 갱신되는 카드 배지(#b2-key)에서 읽으므로 LIVE 값과   */
+/*     항상 같은 기준으로 계산된다(카드가 없을 때만 data.json 배지 사용).   */
+/*   · 처음 열 때·‘데이터 다시 읽기’·🔄 재정렬 때 순서를 적용하고,         */
+/*     보는 도중 실시간 값으로 순서가 바뀌면 카드를 튀게 하지 않고          */
+/*     재정렬 버튼에 변동 건수만 알려 준다.                                */
+/* ------------------------------------------------------------------ */
+const RANK_META = {
+  us10y:         {cat:"매크로·유동성", w:1.00, role:"할인율·위험자산 압박"},
+  dxy:           {cat:"매크로·유동성", w:1.00, role:"달러 강세 = 위험자산 역풍"},
+  gold:          {cat:"매크로·유동성", w:0.62, role:"위험회피·대체자산 수요"},
+  macro:         {cat:"매크로·유동성", w:0.70, role:"CPI·기준금리·S&P 복합"},
+  mvrv:          {cat:"온체인 바닥",   w:1.00, role:"시총 ÷ 실현시총", td:1},
+  mvrv_z:        {cat:"온체인 바닥",   w:0.98, role:"MVRV 표준편차"},
+  nupl:          {cat:"온체인 바닥",   w:0.96, role:"순미실현손익(심리 단계)"},
+  realized:      {cat:"온체인 바닥",   w:1.00, role:"전체 평균 취득원가"},
+  supply_pl:     {cat:"온체인 바닥",   w:0.86, role:"이익/손실 공급 비율"},
+  addr_loss:     {cat:"온체인 바닥",   w:0.84, role:"손실 UTXO 항복", prox:0.22},
+  ma200_240:     {cat:"추세",          w:1.00, role:"200·240주 장기 바닥선"},
+  ma25_macd:     {cat:"추세",          w:0.92, role:"25주선·MACD 중기 추세"},
+  monthly_rsi:   {cat:"추세",          w:0.92, role:"월봉 RSI 기본", prox:0.22},
+  monthly_rsi_85:{cat:"추세",          w:0.62, role:"월봉 RSI 45/85 기준선"},
+  monthly_bb:    {cat:"추세",          w:0.86, role:"월봉 ±2σ 밴드"},
+  halfyear:      {cat:"추세",          w:0.80, role:"반기 OHLC 연속 방향"},
+  cycles:        {cat:"사이클",        w:0.68, role:"저점→고점 기간·낙폭"},
+  fng:           {cat:"수급·심리",     w:0.98, role:"공포·탐욕 역발상"},
+  kimchi:        {cat:"수급·심리",     w:0.86, role:"국내 프리미엄/역프"},
+  etf:           {cat:"수급·심리",     w:0.92, role:"기관 현물 ETF 순유입"},
+  whale:         {cat:"수급·심리",     w:0.88, role:"고래 대형 체결 CVD"},
+  hodl:          {cat:"수급·심리",     w:0.66, role:"단기 보유 물량 비중"},
+  hashribbons:   {cat:"채굴자",        w:0.88, role:"채굴자 항복·회복 신호"},
+  rainbow:       {cat:"장기 사이클 배경", w:0.54, role:"로그 회귀 밴드"},
+  valuations:    {cat:"장기 사이클 배경", w:0.50, role:"2026~27 적정가 밴드"}
+};
+const RANK_TUNE = {zoneBase:58, zoneDepth:12, midBase:14, midProx:44, proxSpan:0.12, imminentSpan:0.02, imminentBonus:4};
+const RANK = {rows:[], byKey:{}, dirty:false, dirtyKeys:[], freshOrder:[], appliedAt:0, autoSettle:true, firstRenderDone:false};
+
+function escAttr(s){
+  return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function rankTextOf(id){ const el=document.getElementById(id); return el?String(el.textContent||"").trim():""; }
+function rankStat(key, i, ind){
+  const el = document.querySelector(`#card-${key} [data-stat="${i}"] .sv`);
+  if(el) return String(el.textContent||"").trim();
+  return (ind && ind.stats && ind.stats[i]) ? String(ind.stats[i].value ?? "") : "";
+}
+/* 실시간 값이 반영된 카드 배지 숫자를 우선 읽고, 카드가 아직 없으면 data.json 배지를 쓴다 */
+function rankBadgeNum(key, ind){
+  const el = document.getElementById("b2-"+key);
+  if(el){
+    const m = String(el.textContent||"").replace(/,/g,"").match(/-?\d+(?:\.\d+)?/);
+    if(m) return Number(m[0]);
+  }
+  const b = (ind && ind.badge) || {};
+  return (typeof b.value==="number" && isFinite(b.value)) ? b.value : null;
+}
+function fmtRankVal(x, unit, td){
+  const a = Math.abs(x);
+  let d = 0;
+  if(td!=null) d = td;
+  else if(a>0 && a<1) d = 2;
+  else if(!Number.isInteger(x)) d = a<10 ? 2 : 1;
+  else if(unit==="%" && a<10) d = 1;
+  const s = Number(x).toLocaleString("ko-KR",{minimumFractionDigits:d, maximumFractionDigits:d});
+  return s + (unit||"");
+}
+function fmtRankGap(x, unit){
+  const a = Math.abs(x);
+  const d = a>=100 ? 0 : (a>=10 ? 1 : 2);
+  let s = Number(a).toLocaleString("ko-KR",{minimumFractionDigits:0, maximumFractionDigits:d});
+  if(s.indexOf(".")>=0) s = s.replace(/0+$/,"").replace(/\.$/,"");
+  return s + (unit==="%" ? "%p" : (unit||""));
+}
+/* 지표 1개 → {raw, score, kind, phase, meta, reason, why} */
+function rankIndicator(ind){
+  const key = ind.key;
+  const meta = RANK_META[key] || {cat:"기타", w:0.7, role:""};
+  const g = GUIDES[key] || {};
+  const z = g.zone;
+  const unit = (ind.badge && ind.badge.unit) || "";
+  const v = rankBadgeNum(key, ind);
+  const finish = (raw, kind, phase, reason, why)=>{
+    const score = Math.round(raw*meta.w*10)/10;
+    return {raw, score, kind, phase, meta, reason, why: why || reason};
+  };
+  /* ── 복합 지표: 해시리본 (30/60일 교차 신호) ── */
+  if(key==="hashribbons"){
+    const sig = rankStat(key, 0, ind);                   /* 최근 신호: "SELL · 2026-11-24" 등 */
+    const hintTxt = (ind.badge && ind.badge.hint) || "";
+    const hm = (rankTextOf("b3-"+key) || hintTxt).match(/(-?\d+(?:\.\d+)?)\s*%/);
+    const ratio = hm ? Number(hm[1]) : null;
+    if(/BUY/i.test(sig) && !/SELL/i.test(sig))
+      return finish(62, "cold", "in", `🟢 채굴자 항복 통과 — BUY 신호 (${sig})`,
+        "해시리본 BUY = 30일 해시레이트가 60일선을 회복 (채굴자 항복 통과)");
+    if(ratio!==null && ratio<0)
+      return finish(46, "mid", "near", `🟡 채굴자 항복 진행 — 30일선이 60일선 아래 (${ratio}%) · 회복 시 BUY`,
+        "30일 해시레이트가 60일선 아래 = 채굴자 항복 진행 중, 30일선 회복(BUY)을 기다리는 국면");
+    if(ratio!==null)
+      return finish(26, "mid", "far", `🟡 해시리본 상승 — 30일선이 60일선 위 (+${ratio}%) · BUY 신호 아님`,
+        "30일선이 60일선 위이지만 BUY 교차 신호는 아님");
+    return finish(26, "mid", "far", "🟡 조정 국면 — BUY 신호 대기 중", "해시리본 교차 신호 대기");
+  }
+  /* ── 복합 지표: 매크로 (CPI·기준금리·S&P) ── */
+  if(!z || v===null || !isFinite(v)){
+    let raw=30, reason="⚪ 복합 지표 — 단일 임계값 없음";
+    if(key==="macro"){
+      const b = ind.badge || {};
+      const b2=rankTextOf("b2-"+key) || ((b.value!=null) ? (b.value + (b.unit||"")) : "");
+      const b3=rankTextOf("b3-"+key) || b.hint || "기준금리";
+      raw = 34;
+      reason = `⚪ 복합 — CPI ${b2||"-"} · ${b3} (방향 혼재)`;
+    }
+    return finish(raw, null, "complex", reason, `⚪ 복합 지표 — ${meta.role||"단일 임계값 없음"}`);
+  }
+  const span = Math.abs(z.hot - z.cold) || 1;
+  const kind = zoneKind(g, v);                         /* hot | cold | mid */
+  const lowhot = z.dir==="lowhot";
+  let inside;                                          /* >0 = 임계 안쪽, <0 = 아직 바깥 */
+  if(lowhot){
+    if(kind==="hot") inside = z.hot - v;
+    else if(kind==="cold") inside = v - z.cold;
+    else inside = -Math.min(v - z.hot, z.cold - v);
+  } else {
+    if(kind==="hot") inside = v - z.hot;
+    else if(kind==="cold") inside = z.cold - v;
+    else inside = -Math.min(z.hot - v, v - z.cold);
+  }
+  const td = meta.td;
+  if(kind==="hot" || kind==="cold"){
+    const depthN = Math.max(0, Math.min(1, inside/(0.5*span)));
+    const raw = RANK_TUNE.zoneBase + RANK_TUNE.zoneDepth*depthN;
+    const th = (kind==="hot") ? z.hot : z.cold;
+    const gap = Math.abs(inside);
+    let reason;
+    if(kind==="hot"){
+      reason = lowhot
+        ? `🔴 고점·과열권 — 기준 ${fmtRankVal(th, unit, td)} 이하 (${fmtRankGap(gap, unit)} 아래)`
+        : `🔴 고점·과열권 — 기준 ${fmtRankVal(th, unit, td)} 돌파 (+${fmtRankGap(gap, unit)})`;
+    } else {
+      reason = lowhot
+        ? `🟢 저점·매수권 — 기준 ${fmtRankVal(th, unit, td)} 이상 (+${fmtRankGap(gap, unit)})`
+        : `🟢 저점·매수권 — 기준 ${fmtRankVal(th, unit, td)} 하회 (-${fmtRankGap(gap, unit)})`;
+    }
+    const beside = kind==="hot" ? z.cold : z.hot;
+    return finish(raw, kind, "in", reason,
+      `${kind==="hot"?"🔴 고점·과열권":"🟢 저점·매수권"} — 반대 임계 ${fmtRankVal(beside, unit, td)} (${reason.replace(/^[^—]+—\s*/,"")}) · 깊이 ${(depthN*100).toFixed(0)}%`);
+  }
+  /* 🟡 중립: 임계에 얼마나 가까운지로 점수 */
+  const dist = Math.abs(inside);
+  const prox = Math.max(0, 1 - dist/((meta.prox || RANK_TUNE.proxSpan)*span));
+  const imm = (dist/span) <= RANK_TUNE.imminentSpan;
+  const raw = RANK_TUNE.midBase + RANK_TUNE.midProx*prox + (imm ? RANK_TUNE.imminentBonus : 0);
+  const hotDist = Math.abs(z.hot - v), coldDist = Math.abs(v - z.cold);
+  const nearHot = hotDist <= coldDist;
+  const nearTh = nearHot ? z.hot : z.cold;
+  const word = lowhot ? (nearHot ? "하회" : "상회") : (nearHot ? "돌파" : "하회");
+  const tag = imm ? "🟡 임계 임박" : (prox>0 ? "🟡 임계 근접" : "🟡 중립");
+  const reason = `${tag} — ${fmtRankVal(nearTh, unit, td)} ${word}까지 ${fmtRankGap(dist, unit)}`;
+  const why = `${tag} — ${fmtRankVal(nearTh, unit, td)} ${word} 임계까지 ${fmtRankGap(dist, unit)}`+
+    (imm ? " (임박 보너스 +"+RANK_TUNE.imminentBonus+")" : (prox>0 ? ` · 근접도 ${(prox*100).toFixed(0)}%` : " · 임계와 거리 있음"));
+  return finish(raw, "mid", imm?"imminent":(prox>0?"near":"far"), reason, why);
+}
+/* 26개 전체를 화면 순서(#1~#26)로 계산: #1 대표 차트 고정 + #2~#26 점수 내림차순 */
+function computeRanking(){
+  const inds = (DATA && DATA.indicators) || [];
+  const rows = [];
+  inds.forEach(ind=>{
+    if(ind.key==="tv_bitstamp"){
+      rows.push({id:ind.id, key:ind.key, fixed:true, score:null, raw:null, kind:null, phase:"fixed",
+        meta:{cat:"기준 차트", w:0, role:"BTC · Bitstamp BTC/USD"},
+        reason:"기준 차트 고정", why:"기준 차트 · 항상 #1 고정 (중요도 순위 제외)"});
+      return;
+    }
+    rows.push(Object.assign({id:ind.id, key:ind.key, fixed:false}, rankIndicator(ind)));
+  });
+  const hero = rows.filter(r=>r.fixed);
+  const rest = rows.filter(r=>!r.fixed).sort((a,b)=>
+    (b.score - a.score) || (b.meta.w - a.meta.w) || (a.id - b.id));
+  const all = hero.concat(rest);
+  all.forEach((r,i)=>{ r.num = i+1; });
+  return all;
+}
+function rankLineHTML(r){
+  if(!r) return "";
+  if(r.fixed)
+    return `<span class="rscore"><b>#1</b> 고정</span><span class="rmeta">기준 차트 · BTC · Bitstamp BTC/USD</span>`+
+           `<span class="rwhy">대표 차트는 항상 #1 — 나머지 25개 지표를 #2~#26으로 자동 정렬</span>`;
+  const m = r.meta || {};
+  return `<span class="rscore">중요도 <b>${Number(r.score).toFixed(1)}</b></span>`+
+         `<span class="rsep">·</span><span class="rmeta">${escAttr(m.cat||"")}</span>`+
+         `<span class="rwhy">${r.reason||""}</span>`;
+}
+function rankShortHTML(r){
+  if(!r) return "";
+  if(r.fixed) return "기준 차트 · #1 고정";
+  return `중요도 <b>${Number(r.score).toFixed(1)}</b> · ${r.reason||""}`;
+}
+function rankFullText(r){
+  if(!r) return "";
+  if(r.fixed) return "기준 차트 · 항상 #1 고정 (중요도 순위 제외)";
+  const m = r.meta || {};
+  return `${m.cat||""} · ${m.role||""} — 중요도 ${Number(r.score).toFixed(1)} `+
+         `(기본 ${Number(r.raw).toFixed(1)} × 국면 가중치 ${Number(m.w).toFixed(2)}) · ${r.reason||""}`;
+}
+function updateResortButtons(){
+  const n = RANK.dirtyKeys.length;
+  const gb = document.getElementById("gsum-resort");
+  if(gb){
+    gb.classList.toggle("dirty", RANK.dirty);
+    const lbl = gb.querySelector(".rlbl");
+    if(lbl) lbl.textContent = RANK.dirty ? ` 변동 ${n}` : " 재정렬";
+    gb.title = RANK.dirty
+      ? `실시간 값으로 계산하면 ${n}개 지표의 순위가 바뀝니다 — 눌러서 #2~#26 순서를 다시 맞춥니다`
+      : `현재 값·임계 근접도로 중요도 점수를 다시 계산해 #2~#26 순서를 바꿉니다`;
+  }
+  const rb = document.getElementById("btn-rank-resort");
+  if(rb){
+    rb.classList.toggle("dirty", RANK.dirty);
+    rb.textContent = RANK.dirty ? `🔄 순위 변동 재정렬 (${n})` : "🔄 지금 재정렬";
+    rb.title = RANK.dirty
+      ? `실시간 값으로는 ${n}개 지표의 순위가 달라집니다 — 눌러서 #2~#26 순서를 다시 맞춥니다`
+      : `현재 값·임계 근접도로 중요도 점수를 다시 계산해 #2~#26 순서를 바꿉니다`;
+  }
+  const note = document.getElementById("rank-note");
+  if(note){
+    note.textContent = RANK.dirty
+      ? `실시간 변동으로 순위 ${n}건 변경 예정 — ‘재정렬’을 누르면 반영`
+      : `#1 고정 · #2~#26 점수순 · 정렬 ${RANK.appliedAt ? kstStamp(RANK.appliedAt) : "-"}`;
+  }
+}
+/* 실시간 값이 바뀔 때: 순서는 그대로 두고 점수·이유만 갱신 + 순위 변동 여부만 표시 */
+function syncRankUI(){
+  if(!RANK.rows.length || !DATA) return;
+  const fresh = computeRanking();
+  const freshByKey = {}; fresh.forEach(r=>freshByKey[r.key]=r);
+  const oldOrder = RANK.rows.filter(r=>!r.fixed).map(r=>r.key);
+  const newOrder = fresh.filter(r=>!r.fixed).map(r=>r.key);
+  RANK.rows.forEach(r=>{
+    if(r.fixed) return;
+    const f = freshByKey[r.key]; if(!f) return;
+    r.score=f.score; r.raw=f.raw; r.kind=f.kind; r.phase=f.phase; r.reason=f.reason; r.why=f.why;
+    const rl = document.getElementById("rk-"+r.key);
+    if(rl){ rl.innerHTML = rankLineHTML(r); rl.title = rankFullText(r); }
+    const sw = document.getElementById("sw-"+r.key);
+    if(sw){ sw.innerHTML = rankShortHTML(r); sw.title = rankFullText(r); }
+  });
+  const moved = [];
+  newOrder.forEach((k,i)=>{ if(k!==oldOrder[i]) moved.push(k); });
+  RANK.dirty = moved.length > 0;
+  RANK.dirtyKeys = moved;
+  RANK.freshOrder = newOrder;
+  updateResortButtons();
+}
+/* 명시적 재정렬: 현재(실시간 반영) 배지 값으로 점수를 다시 계산해 순서를 적용한다 */
+function resortByImportance(){
+  if(!DATA) return;
+  render();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1832,28 +2129,27 @@ function buildGuideSummary(byId){
   head.innerHTML = `<span class="gn">#</span><span class="gname">지표</span><span class="gstate">현재 상태</span>`+
     `<span class="ghot">🔴 고점 · 과열/매도 참고</span><span class="gcold">🟢 저점 · 침체/분할매수 참고</span>`;
   list.appendChild(head);
-  let seq = 0;
-  GROUPS.forEach(g=>{
-    g.ids.forEach(id=>{
-      const ind = byId[id]; if(!ind) return;
-      seq++;
-      const gd = Object.assign({}, GUIDES[ind.key]||{}, ind.guide||{});
-      if(!(gd.use || gd.hot || gd.cold)) return;
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "gsumrow";
-      row.dataset.key = ind.key;
-      row.title = `${ind.title} 카드로 이동`;
-      row.innerHTML =
-        `<span class="gn">#${seq}</span>`+
-        `<span class="gname">${ind.title}</span>`+
-        `<span class="gstate"><span class="gzone" id="sz-${ind.key}">현재 · 계산 중</span>`+
-          `<span class="gv" id="sv-${ind.key}"></span></span>`+
-        `<span class="guse"><b>언제 보나</b> ${gd.use||""}</span>`+
-        `<span class="ghot"><i>🔴 고점 기준</i>${gd.hot||"-"}</span>`+
-        `<span class="gcold"><i>🟢 저점 기준</i>${gd.cold||"-"}</span>`;
-      list.appendChild(row);
-    });
+  /* 행 순서는 본문 카드와 100% 같은 RANK.rows(화면 순서 #1~#26)를 그대로 쓴다 */
+  (RANK.rows || []).forEach(r=>{
+    const ind = byId[r.id]; if(!ind) return;
+    const gd = Object.assign({}, GUIDES[ind.key]||{}, ind.guide||{});
+    if(!(gd.use || gd.hot || gd.cold)) return;
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "gsumrow";
+    row.dataset.key = ind.key;
+    row.dataset.rank = String(r.num);
+    row.title = `${ind.title} 카드로 이동`;
+    row.innerHTML =
+      `<span class="gn">#${r.num}</span>`+
+      `<span class="gname">${ind.title}</span>`+
+      `<span class="gwhy${r.fixed?" fixed":""}" id="sw-${ind.key}" title="${escAttr(rankFullText(r))}">${rankShortHTML(r)}</span>`+
+      `<span class="gstate"><span class="gzone" id="sz-${ind.key}">현재 · 계산 중</span>`+
+        `<span class="gv" id="sv-${ind.key}"></span></span>`+
+      `<span class="guse"><b>언제 보나</b> ${gd.use||""}</span>`+
+      `<span class="ghot"><i>🔴 고점 기준</i>${gd.hot||"-"}</span>`+
+      `<span class="gcold"><i>🟢 저점 기준</i>${gd.cold||"-"}</span>`;
+    list.appendChild(row);
   });
   SUMMARY.built = true;
 }
@@ -1987,6 +2283,8 @@ function initGuideSummary(){
   });
   const tg = document.getElementById("gsum-toggle");
   if(tg) tg.addEventListener("click", ()=>setSummaryCollapsed(!SUMMARY.collapsed));
+  const rs = document.getElementById("gsum-resort");
+  if(rs) rs.addEventListener("click", (e)=>{ e.stopPropagation(); resortByImportance(); });
   /* 기본은 PC·모바일 모두 컴팩트 고정 바(접힘) — 목록은 눌러서 펼치고, 지표를 고르면 자동으로 다시 접힌다.
      사용자가 직접 펼치거나 접은 상태는 기억한다. */
   let saved = null;
@@ -2007,10 +2305,11 @@ function initGuideSummary(){
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>syncStickyOffsets()).catch(()=>{});
 }
 
-function makeCard(ind, grpEl, num){
+function makeCard(ind, grpEl, num, rank){
   const card = document.createElement("div");
   card.className = "card" + (WIDE.has(ind.key)?" wide":"" );
   card.id = "card-"+ind.key;
+  if(rank && rank.num) card.dataset.rank = String(rank.num);
   /* 카드별 기간은 처음 만드는 순간 글로벌 기간과 같게 시작한다(이후엔 그 카드 선택 유지) */
   if(!Object.prototype.hasOwnProperty.call(CARDPERIOD, ind.key)) CARDPERIOD[ind.key]=GPERIOD;
   /* 카드 안의 차트·통계는 그리는 순간 DOM 에 있어야 한다(id 로 찾아 갱신하므로).
@@ -2025,7 +2324,7 @@ function makeCard(ind, grpEl, num){
   head.className="chead";
   head.innerHTML = `
     <div>
-      <div class="ctitle"><span class="num" title="화면 순서">#${num||ind.num||ind.id}</span>${ind.title}
+      <div class="ctitle"><span class="num" title="현재 시점 중요도 순 화면 번호">#${num||ind.num||ind.id}</span>${ind.title}
         <span class="statuspill s-${st}" title="정확도 구분">${STATUS_LABEL[st]||st}</span><span class="lv ${tier==="calc"?"calc":(tier==="daily"?"daily":"")}" id="lv-${ind.key}" title="${why}">${LIVE_TIER_LABEL[tier]}</span></div>
       <div class="cdesc">${ind.desc||""}</div>
     </div>
@@ -2035,6 +2334,13 @@ function makeCard(ind, grpEl, num){
       <div class="b3" id="b3-${ind.key}">${b.hint||""}</div>
     </div>`;
   card.appendChild(head);
+  /* 현재 시점 중요도 순위·점수·이유 (카드 헤더 아래 전체 폭 한 줄) */
+  const rl = document.createElement("div");
+  rl.className = "rankline" + (rank && rank.fixed ? " fixed" : "");
+  rl.id = "rk-" + ind.key;
+  rl.title = rank ? rankFullText(rank) : "";
+  rl.innerHTML = rank ? rankLineHTML(rank) : "";
+  card.appendChild(rl);
 
   if(ind.stats && ind.stats.length){
     const s=document.createElement("div"); s.className="stats";
@@ -2575,6 +2881,14 @@ function hexA(hex, a){
 /* 렌더                                                                */
 /* ------------------------------------------------------------------ */
 function render(){
+  /* 첫 렌더 직후 첫 실시간 값이 들어오면 한 번만 자동 재정렬(초기 정착). 이후에는 수동 재정렬만 */
+  if(!RANK.firstRenderDone){ RANK.firstRenderDone = true; } else { RANK.autoSettle = false; }
+  /* 현재 시점 중요도 순 동적 정렬: 이전 화면의(실시간 반영된) 배지 값으로 #2~#26 순서를 먼저 계산한다.
+     첫 로드에는 카드가 없으므로 data.json 배지 값으로 계산된다. */
+  RANK.rows = computeRanking();
+  RANK.byKey = {}; RANK.rows.forEach(r=>{ RANK.byKey[r.key] = r; });
+  RANK.appliedAt = Date.now();
+  RANK.dirty = false; RANK.dirtyKeys = []; RANK.freshOrder = [];
   /* 다시 그리기 전에 기존 Chart 인스턴스를 확실히 정리(재조회 시 캔버스 누적/누수 방지) */
   CHARTS.forEach(c=>{ try{c.destroy();}catch(e){} });
   CHARTS.length = 0;
@@ -2615,12 +2929,28 @@ function render(){
 
   const byId = {}; (DATA.indicators||[]).forEach(i=>byId[i.id]=i);
   const sec = document.getElementById("sections"); sec.innerHTML="";
-  let seq = 0;   /* 화면 순서 그대로 #1~#26 */
-  GROUPS.forEach(g=>{
-    const h=document.createElement("div"); h.className="group-title"; h.textContent=g.title; sec.appendChild(h);
-    const grid=document.createElement("div"); grid.className="grid"+(g.grid?" "+g.grid:""); sec.appendChild(grid);
-    g.ids.forEach(id=>{ const ind=byId[id]; if(ind){ seq++; makeCard(ind, grid, seq); } });
+
+  /* ── #1 기준 차트 (고정) ── */
+  const heroRow = RANK.rows[0];
+  if(heroRow){
+    const h0=document.createElement("div"); h0.className="group-title"; h0.textContent=GROUPS[0].title; sec.appendChild(h0);
+    const grid0=document.createElement("div"); grid0.className="grid"; sec.appendChild(grid0);
+    const heroInd=byId[heroRow.id];
+    if(heroInd) makeCard(heroInd, grid0, heroRow.num, heroRow);
+  }
+
+  /* ── #2~#26 현재 시점 중요도 순 (상황에 따라 자동 정렬) ── */
+  const rh=document.createElement("div"); rh.className="group-title rankhead";
+  rh.innerHTML = `<span class="rtxt">📈 현재 시점 중요도 순 <span class="ranksub">· 상황에 따라 자동 정렬</span></span>`+
+    `<i class="rline"></i><span class="rnote" id="rank-note"></span>`+
+    `<button class="btn rankbtn" id="btn-rank-resort" type="button" title="현재 값·임계 근접도로 중요도 점수를 다시 계산해 #2~#26 순서를 바꿉니다">🔄 지금 재정렬</button>`;
+  sec.appendChild(rh);
+  rh.querySelector("#btn-rank-resort").onclick = ()=>resortByImportance();
+  const gridR=document.createElement("div"); gridR.className="grid ranked"; sec.appendChild(gridR);
+  RANK.rows.slice(1).forEach(r=>{
+    const ind=byId[r.id]; if(ind) makeCard(ind, gridR, r.num, r);
   });
+  updateResortButtons();
 
   /* 상단 📋 전체 지표 '언제 보나' 모아보기 — 카드와 같은 순서·같은 가이드 문구로 다시 만든다 */
   buildGuideSummary(byId);
@@ -3265,6 +3595,14 @@ function applyLiveSnapshot(){
   refreshHLCallouts();
   /* 14) 카드·상단 모아보기의 '현재 상태' 배지도 방금 바뀐 실시간 값에 맞춘다 */
   try{ updateGuideZones(); }catch(e){ console.warn("가이드 구역 갱신 실패", e); }
+  /* 초기 로드 정착: 첫 실시간 스냅샷이 완전히 들어왔을 때 순위가 바뀌면 한 번만 자동 재정렬한다.
+     (사용자가 이미 스크롤한 뒤라면 건드리지 않고 재정렬 버튼 알림만 남긴다) */
+  if(RANK.autoSettle && RANK.dirty && LIVE.state && LIVE.state.partial === false && (window.scrollY||0) < 300){
+    RANK.autoSettle = false;
+    setTimeout(()=>{
+      if(RANK.dirty && (window.scrollY||0) < 300) resortByImportance();
+    }, 350);
+  }
 }
 
 function liveStart(){
@@ -3289,6 +3627,9 @@ window.addEventListener("focus", ()=>{ if(!document.hidden) liveTick(false); });
 
 /* 검증·디버깅용 핸들 */
 window.BTCDASH_LIVE = LIVE;
+window.BTCDASH_RANK = RANK;
+window.BTCDASH_RESORT = resortByImportance;
+window.BTCDASH_RANK_FRESH = ()=>computeRanking().map(r=>({key:r.key, num:r.num, score:r.score, kind:r.kind, reason:r.reason}));
 window.BTCDASH_TV = TVW;                 /* TradingView 위젯 레지스트리 */
 window.BTCDASH_REDRAW = REDRAW;
 window.BTCDASH_PERIOD = ()=>GPERIOD;
@@ -3338,6 +3679,7 @@ document.getElementById("btn-refresh").onclick=async ()=>{
     }catch(e){ console.warn("data.json 재조회 실패 → 현재 데이터 유지",e); }
     if(!DATA && window.DASHBOARD_DATA) DATA=window.DASHBOARD_DATA;
     await liveTick(true);
+    if(RANK.dirty) resortByImportance();   /* 데이터 다시 읽기 = 지금 값으로 중요도 순 재정렬 */
   }finally{ btn.disabled=false; btn.textContent=old; }
 };
 
