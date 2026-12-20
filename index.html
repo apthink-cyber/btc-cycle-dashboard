@@ -154,7 +154,13 @@ html[data-theme="light"] .guide .gzone.mid,html[data-theme="light"] .gsum .gzone
 .guide .gbox .gh{font-size:9.8px;color:var(--dim);letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .guide .gbox .gt{font-size:10.8px;color:var(--text);line-height:1.38;margin-top:1px;word-break:keep-all}
 /* ---- 📋 전체 지표 '언제 보나' 모아보기 (상단 고정 섹션 · 카드별 가이드는 그대로) ---- */
-.gsum{margin:14px 0 6px;border:1px solid var(--border);border-radius:15px;background:var(--card);overflow:hidden}
+/* 어느 위치로 스크롤해도 상단에 고정 — PC 는 켜져 있으면 ctlbar 바로 아래(--ctlh), 모바일은 맨 위 */
+.gsum{position:sticky;top:var(--ctlh,0px);z-index:45;margin:14px 0 6px;border:1px solid var(--border);
+  border-radius:15px;background:var(--card);overflow:hidden;transition:box-shadow .18s ease}
+.gsum.stuck{box-shadow:0 10px 24px rgba(0,0,0,.35)}
+html[data-theme="light"] .gsum.stuck{box-shadow:0 10px 24px rgba(15,25,45,.14)}
+/* 고정 바에 가려지지 않도록 카드 이동 기준 여백 */
+.card{scroll-margin-top:calc(var(--ctlh,0px) + var(--gsumh,72px) + 14px)}
 .gsumhead{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:11px 14px;
   border-bottom:1px solid var(--border);background:linear-gradient(180deg,var(--card2),var(--card))}
 .gsumttl{flex:1 1 340px;min-width:0}
@@ -175,7 +181,8 @@ html[data-theme="light"] .gsumf[data-f="hot"].on{color:#c62828}
 .gsum .gzone{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .gsumshown{font-size:11px;color:var(--dim);white-space:nowrap}
 .gsumtoggle{flex:0 0 auto}
-.gsumbody{padding:2px 6px 8px}
+.gsumbody{padding:2px 6px 8px;overflow-y:auto; overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  max-height:min(calc(100dvh - var(--ctlh,0px) - var(--gsumh,72px) - 24px),60dvh,620px)}
 .gsum.collapsed .gsumbody{display:none}
 .gsumcols,.gsumrow{display:grid;
   grid-template-columns:44px minmax(0,1.1fr) 128px minmax(0,1fr) minmax(0,1fr);
@@ -223,6 +230,21 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
   .gsumrow .ghot i,.gsumrow .gcold i{display:inline}
 }
 @media(max-width:760px){
+  /* 모바일: 접힌 상태의 고정 바는 제목 + 상태 필터 칩 + 펼치기/접기 토글 두 줄로 컴팩트하게 */
+  .gsum{margin:8px 0 2px;border-radius:12px}
+  .gsumhead{padding:7px 9px;gap:6px 8px;align-items:center}
+  .gsumttl{order:1;flex:1 1 0;min-width:0;display:flex;align-items:center}
+  .gsumttl>b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gsumttl .gsumsub{display:none}
+  .gsumttl .gsumttlext{display:none}
+  .gsumshown{display:none}
+  .gsumtoggle{order:2;padding:4px 10px;font-size:11px;border-radius:7px}
+  .gsumfilters{order:3;flex:1 1 100%;flex-wrap:nowrap;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none;padding-bottom:1px}
+  .gsumfilters::-webkit-scrollbar{display:none}
+  .gsumf{flex:0 0 auto;padding:3px 8px;font-size:10.5px}
+  .gsumbody{padding:0 3px 5px;
+    max-height:min(calc(100dvh - var(--ctlh,0px) - var(--gsumh,72px) - 16px),62dvh)}
   .ctlbar{padding:6px 9px}
   .ctlbar .ctlrow{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px}
   .ctlbar .ctlrow::-webkit-scrollbar{height:0}
@@ -315,7 +337,7 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
   <section class="gsum" id="gsum" aria-labelledby="gsum-title">
     <div class="gsumhead">
       <div class="gsumttl">
-        <b id="gsum-title">📋 전체 지표 언제 보나 · 현재 위치 모아보기</b>
+        <b id="gsum-title">📋 전체 지표 언제 보나<span class="gsumttlext"> · 현재 위치 모아보기</span></b>
         <span class="gsumsub">#1~#26 카드의 <b>언제 보나</b>·<b>고점/저점 기준</b>을 한곳에 · <b>현재 상태</b>는 실시간 값으로 갱신 · 행을 누르면 그 카드로 이동</span>
       </div>
       <div class="gsumfilters" id="gsum-filter" role="group" aria-label="현재 상태 필터"></div>
@@ -1874,7 +1896,7 @@ function applySummaryFilter(){
   const emp = document.getElementById("gsum-empty");
   if(emp) emp.classList.toggle("on", shown===0);
 }
-function setSummaryCollapsed(c){
+function setSummaryCollapsed(c, persist){
   SUMMARY.collapsed = !!c;
   const box = document.getElementById("gsum");
   const btn = document.getElementById("gsum-toggle");
@@ -1883,19 +1905,60 @@ function setSummaryCollapsed(c){
     btn.textContent = SUMMARY.collapsed ? "▾ 펼치기" : "▴ 접기";
     btn.setAttribute("aria-expanded", String(!SUMMARY.collapsed));
   }
-  try{ localStorage.setItem("btcdash-gsum-collapsed", SUMMARY.collapsed?"1":"0"); }catch(e){}
+  if(persist !== false){
+    try{ localStorage.setItem("btcdash-gsum-collapsed", SUMMARY.collapsed?"1":"0"); }catch(e){}
+  }
+  if(typeof syncStickyOffsets === "function") syncStickyOffsets();
+}
+/* 상단 고정 바(ctlbar 가 켜져 있으면 그 높이 + 언제 보나 헤더 높이)를 CSS 변수로 반영 */
+function stickyTopOffset(){
+  const bar = document.getElementById("ctlbar");
+  let off = 0;
+  if(bar && getComputedStyle(bar).position === "sticky") off += bar.getBoundingClientRect().height;
+  const g = document.getElementById("gsum");
+  if(g){
+    const head = g.querySelector(".gsumhead");
+    off += (head ? head.getBoundingClientRect().height : 0) + 2;   /* + 테두리 2px */
+  }
+  return Math.ceil(off);
+}
+function syncStickyOffsets(){
+  const bar = document.getElementById("ctlbar");
+  const g = document.getElementById("gsum");
+  const head = g ? g.querySelector(".gsumhead") : null;
+  let ctlh = 0;
+  if(bar && getComputedStyle(bar).position === "sticky") ctlh = Math.ceil(bar.getBoundingClientRect().height);
+  const gsumh = head ? Math.ceil(head.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty("--ctlh", ctlh + "px");
+  document.documentElement.style.setProperty("--gsumh", gsumh + "px");
+  onScrollStuck();
+}
+let _stuckRaf = 0;
+function onScrollStuck(){
+  const g = document.getElementById("gsum");
+  if(!g) return;
+  const lim = parseFloat(getComputedStyle(g).top) || 0;
+  g.classList.toggle("stuck", g.getBoundingClientRect().top <= lim + 0.5);
+}
+function onScrollStuckThrottled(){
+  if(_stuckRaf) return;
+  _stuckRaf = requestAnimationFrame(()=>{ _stuckRaf = 0; onScrollStuck(); });
 }
 function scrollToCard(key){
   const card = document.getElementById("card-"+key);
   if(!card) return;
-  const bar = document.getElementById("ctlbar");
-  let off = 0;
-  if(bar && getComputedStyle(bar).position==="sticky") off = bar.getBoundingClientRect().height;
-  const y = card.getBoundingClientRect().top + window.scrollY - off - 10;
-  const smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  window.scrollTo({top: Math.max(0, y), behavior: smooth?"smooth":"auto"});
-  card.classList.add("jump");
-  setTimeout(()=>card.classList.remove("jump"), 2400);
+  /* 목록을 펼친 채 이동하면 고정된 목록이 화면을 덮으므로 먼저 접고(설정 기억은 유지) 위치를 잰다 */
+  if(!SUMMARY.collapsed) setSummaryCollapsed(true, false);
+  const run = ()=>{
+    syncStickyOffsets();
+    const off = stickyTopOffset();
+    const y = card.getBoundingClientRect().top + window.scrollY - off - 12;
+    const smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    window.scrollTo({top: Math.max(0, y), behavior: smooth?"smooth":"auto"});
+    card.classList.add("jump");
+    setTimeout(()=>card.classList.remove("jump"), 2400);
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(run));
 }
 function initGuideSummary(){
   const fb = document.getElementById("gsum-filter");
@@ -1918,11 +1981,24 @@ function initGuideSummary(){
   });
   const tg = document.getElementById("gsum-toggle");
   if(tg) tg.addEventListener("click", ()=>setSummaryCollapsed(!SUMMARY.collapsed));
-  /* 기본: PC(900px+)는 펼침, 모바일은 자리를 아끼려 접힘 — 사용자가 누른 상태는 기억한다 */
+  /* 기본은 PC·모바일 모두 컴팩트 고정 바(접힘) — 목록은 눌러서 펼치고, 지표를 고르면 자동으로 다시 접힌다.
+     사용자가 직접 펼치거나 접은 상태는 기억한다. */
   let saved = null;
   try{ saved = localStorage.getItem("btcdash-gsum-collapsed"); }catch(e){}
-  const narrow = !!(window.matchMedia && window.matchMedia("(max-width: 900px)").matches);
-  setSummaryCollapsed(saved===null ? narrow : saved==="1");
+  setSummaryCollapsed(saved===null ? true : saved==="1", false);
+  /* 고정 바 높이가 바뀌면(창 크기·내용·폰트 로드) CSS 변수를 다시 맞춘다 */
+  syncStickyOffsets();
+  window.addEventListener("resize", ()=>syncStickyOffsets(), {passive:true});
+  window.addEventListener("scroll", onScrollStuckThrottled, {passive:true});
+  window.addEventListener("orientationchange", ()=>setTimeout(syncStickyOffsets, 80));
+  if(typeof ResizeObserver === "function"){
+    const ro = new ResizeObserver(()=>syncStickyOffsets());
+    const bar = document.getElementById("ctlbar");
+    if(bar) ro.observe(bar);
+    const head = document.querySelector("#gsum .gsumhead");
+    if(head) ro.observe(head);
+  }
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>syncStickyOffsets()).catch(()=>{});
 }
 
 function makeCard(ind, grpEl, num){
@@ -2551,6 +2627,7 @@ function render(){
 
   /* 계산 기준값(data.json)을 다시 잡고, 이미 받아 둔 실시간 값이 있으면 다시 입힌다 */
   BASE = computeBase();
+  syncStickyOffsets();
   updateGuideZones();
   if(LIVE.state) applyLiveSnapshot();
   /* render 는 분·시간봉 캐시를 비우므로, 1일·1주일을 보고 있는 카드가 있으면 다시 받아 둔다 */

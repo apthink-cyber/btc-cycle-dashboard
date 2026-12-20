@@ -6,6 +6,7 @@ screenshots/
 verify.py
 verify_live.py
 verify_summary.py
+verify_sticky.py
 cors_test.py
 cors_test_result.json
 live_test.py
