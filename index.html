@@ -154,7 +154,7 @@ html[data-theme="light"] .guide .gzone.mid,html[data-theme="light"] .gsum .gzone
 .guide .gbox .gh{font-size:9.8px;color:var(--dim);letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .guide .gbox .gt{font-size:10.8px;color:var(--text);line-height:1.38;margin-top:1px;word-break:keep-all}
 /* ---- 📋 전체 지표 '언제 보나' 모아보기 (상단 고정 섹션 · 카드별 가이드는 그대로) ---- */
-/* 어느 위치로 스크롤해도 상단에 고정 — PC 는 켜져 있으면 ctlbar 바로 아래(--ctlh), 모바일은 맨 위 */
+/* 어느 위치로 스크롤해도 상단에 고정 — PC·모바일 모두 켜져 있으면 ctlbar 바로 아래(--ctlh)에 2단 고정 */
 .gsum{position:sticky;top:var(--ctlh,0px);z-index:45;margin:14px 0 6px;border:1px solid var(--border);
   border-radius:15px;background:var(--card);overflow:hidden;transition:box-shadow .18s ease}
 .gsum.stuck{box-shadow:0 10px 24px rgba(0,0,0,.35)}
@@ -245,14 +245,20 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
   .gsumf{flex:0 0 auto;padding:3px 8px;font-size:10.5px}
   .gsumbody{padding:0 3px 5px;
     max-height:min(calc(100dvh - var(--ctlh,0px) - var(--gsumh,72px) - 16px),62dvh)}
-  .ctlbar{padding:6px 9px}
-  .ctlbar .ctlrow{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px}
+  /* 모바일에서도 ctlbar 3줄(기간별·봉 단위·말풍선)을 상단 고정 — gsum 은 그 바로 아래(--ctlh)에 2단 고정 */
+  .ctlbar{margin:0 0 8px;padding:4px 7px;border-radius:11px}
+  .ctlbar.sticky{position:sticky;top:0;box-shadow:0 4px 14px rgba(0,0,0,.30)}
+  html[data-theme="light"] .ctlbar.sticky{box-shadow:0 4px 14px rgba(15,25,45,.12)}
+  .ctlbar .ctlrow{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:4px;padding:1px 0;scrollbar-width:none}
   .ctlbar .ctlrow::-webkit-scrollbar{height:0}
-  .ctlbar.sticky{position:static;box-shadow:none}
-  .ctlbar .btn{flex:0 0 auto;padding:5px 10px;font-size:11px}
+  .ctlbar .ctlrow+.ctlrow{margin-top:2px;padding-top:3px}
+  .ctlbar .btn{flex:0 0 auto;padding:2px 8px;font-size:10.5px;line-height:1.35;border-radius:6px}
+  .ctlbar #btn-tooltip{min-width:78px}
   .ctlbar .csub{display:none}
   .ctlbar .cnote{display:none}
-  .ctlbar .cl{flex:0 0 auto;font-size:11.5px;padding-right:2px}
+  .ctlbar .cl{flex:0 0 auto;font-size:10.5px;gap:4px;padding-right:1px}
+  .ctlbar .cl::before{width:2.5px;height:11px}
+  .ctlbar .cl .who{display:none}
   .guide .ggrid{grid-template-columns:1fr 1fr;gap:5px}
   .guide .gbox{padding:4px 6px}
   .guide .gbox .gt{font-size:10.2px}
