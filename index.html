@@ -5,29 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>BTC 사이클 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <script>
 (function(){var t=null;try{t=localStorage.getItem('ui_theme_mode');if(t!=='light'&&t!=='dark')t=null;if(!t){var o=localStorage.getItem('btcdash-theme');if(o==='light'||o==='dark')t=o;}}catch(e){}document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
 <style>
+/* ── UI UX Pro Max 토큰 (라이트 = 기본, Swiss/Minimalism · 고대비 슬레이트) ── */
 :root{
-  --bg:#f4f6fa; --bg2:#eef1f7; --card:#ffffff; --card2:#f7f9fc; --border:#e2e7ef;
-  --text:#12161d; --muted:#5b6675; --dim:#8590a0; --grid:#e8edf4;
-  --orange:#f7931a; --green:#26a69a; --red:#ef5350; --blue:#42a5f5; --purple:#ab47bc;
-  --yellow:#ffca28;
-  --up:#26a69a; --down:#ef5350;
+  --bg:#F1F5F9; --bg2:#F8FAFC; --card:#FFFFFF; --card2:#F8FAFC; --border:#E2E8F0; --border-strong:#CBD5E1;
+  --text:#0F172A; --muted:#475569; --dim:#5F6E84; --grid:#E2E8F0;
+  --orange:#A64A0A; --green:#14722F; --red:#CF2222; --blue:#1D4ED8; --purple:#7E22CE;
+  --yellow:#8F5E06;
+  --up:#15803D; --down:#CF2222;
+  --brand:#F7931A; --brand-2:#FBBF24; --ring:#A64A0A;
+  --accent-soft:rgba(166,74,10,.08); --accent-line:rgba(166,74,10,.38);
+  --ok:#14722F; --ok-bg:rgba(20,114,47,.08); --ok-bd:rgba(20,114,47,.40);
+  --warn:#8F5E06; --warn-bg:rgba(143,94,6,.08); --warn-bd:rgba(143,94,6,.40);
+  --part:#C2410C; --part-bg:rgba(194,65,12,.08); --part-bd:rgba(194,65,12,.40);
+  --err:#CF2222; --err-bg:rgba(207,34,34,.07); --err-bd:rgba(207,34,34,.40);
+  --zone-hot:#B91C1C; --zone-cold:#0F766E; --zone-mid:#8F5E06;
+  --shadow-1:0 1px 2px rgba(15,23,42,.05), 0 1px 3px rgba(15,23,42,.06);
+  --shadow-2:0 10px 24px rgba(15,23,42,.12);
+  --chart-tick:#5F6E84; --chart-grid:rgba(100,116,139,.16); --chart-border:#CBD5E1; --chart-label:#475569;
+  --font-sans:"Fira Sans","Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --font-mono:"Fira Code","Noto Sans KR",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --dur:.18s; --ease:cubic-bezier(.2,.8,.2,1);
 }
+/* ── 다크 = Dark Mode (OLED) 토큰 ── */
 html[data-theme="dark"]{
-  --bg:#0b0e14; --bg2:#11151d; --card:#151a23; --card2:#1b2130; --border:#232a38;
-  --text:#e6e9ef; --muted:#9aa4b2; --dim:#6b7686;
-  --grid:#1e2530;
+  --bg:#020617; --bg2:#0B1120; --card:#0E1223; --card2:#141B2E; --border:#334155; --border-strong:#475569;
+  --text:#F8FAFC; --muted:#94A3B8; --dim:#7E8DA3;
+  --grid:#1E293B;
+  --orange:#F59E0B; --green:#22C55E; --red:#EF4444; --blue:#60A5FA; --purple:#C084FC;
+  --yellow:#FBBF24;
+  --up:#22C55E; --down:#EF4444;
+  --brand:#F7931A; --brand-2:#FBBF24; --ring:#FBBF24;
+  --accent-soft:rgba(245,158,11,.16); --accent-line:rgba(245,158,11,.45);
+  --ok:#22C55E; --ok-bg:rgba(34,197,94,.10); --ok-bd:rgba(34,197,94,.45);
+  --warn:#FBBF24; --warn-bg:rgba(251,191,36,.09); --warn-bd:rgba(251,191,36,.45);
+  --part:#FB923C; --part-bg:rgba(251,146,60,.10); --part-bd:rgba(251,146,60,.45);
+  --err:#EF4444; --err-bg:rgba(239,68,68,.10); --err-bd:rgba(239,68,68,.45);
+  --zone-hot:#FCA5A5; --zone-cold:#6EE7B7; --zone-mid:#FCD34D;
+  --shadow-1:0 1px 2px rgba(0,0,0,.45);
+  --shadow-2:0 12px 28px rgba(0,0,0,.55);
+  --chart-tick:#94A3B8; --chart-grid:rgba(148,163,184,.14); --chart-border:#334155; --chart-label:#CBD5E1;
   color-scheme:dark;
 }
 html{color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);
-  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,-apple-system,sans-serif;
+  font-family:var(--font-sans);
   -webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5}
 a{color:var(--blue)}
 .wrap{max-width:1560px;margin:0 auto;padding:18px 20px 60px}
@@ -344,6 +375,220 @@ html[data-theme="light"] .gsumcols .gcold{color:#00695c}
 }
 .lv.calc{color:var(--blue);border-color:rgba(66,165,245,.45);background:rgba(66,165,245,.1)}
 .lv.daily{color:var(--dim);border-color:var(--border);background:transparent}
+
+/* ====================================================================
+   UI UX Pro Max — 디자인 시스템 적용 레이어 (시안)
+   · Style : Minimalism & Swiss Style(라이트 기본) + Dark Mode · OLED(다크)
+   · Type  : Fira Sans(제목·본문) + Fira Code(숫자·가격·지표, tabular-nums)
+             한글은 Noto Sans KR 로 폴백
+   · UX    : 통일 cursor:pointer · 키보드 포커스 링 · 44px급 터치 여백 ·
+             prefers-reduced-motion · 4.5:1 이상 명암 대비
+   ==================================================================== */
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--ctlh,0px) + var(--gsumh,72px) + 16px)}
+body{letter-spacing:0;line-height:1.55;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);text-rendering:optimizeLegibility}
+::selection{background:rgba(245,158,11,.28)}
+button,.btn,.gsumf,.gsumrow,a,summary,[role="button"]{font-family:inherit;cursor:pointer}
+button:disabled,.btn:disabled{cursor:not-allowed;opacity:.55}
+a{text-underline-offset:2px}
+a:hover{text-decoration:underline}
+code{font-family:var(--font-mono);font-size:.92em;background:var(--card2);border:1px solid var(--border);border-radius:4px;padding:0 4px;color:var(--text)}
+
+/* 키보드 포커스 링 — 모든 상호작용 요소에 2px 링 (WCAG 2.2) */
+:where(a,button,input,select,textarea,summary,[role="button"],.btn,.gsumf,.gsumrow):focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.gsumrow:focus-visible{outline:2px solid var(--ring);outline-offset:-2px;background:var(--card2);box-shadow:none}
+.gsumrow:hover{background:var(--card2)}
+
+/* 헤더 · 컨테이너 */
+.wrap{max-width:1560px;padding:22px 24px 64px}
+header.top{align-items:center;gap:16px;padding-bottom:16px;margin-bottom:18px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand-2));box-shadow:0 4px 12px rgba(247,147,26,.28)}
+h1{font-size:22px;font-weight:700;letter-spacing:-.45px;line-height:1.25}
+.sub{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45;font-variant-numeric:tabular-nums}
+.tools{gap:8px}
+
+/* 버튼 · 배지 공통 */
+.btn{border-radius:9px;font-weight:500;background:var(--card);border-color:var(--border);color:var(--text);
+  transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.btn:hover{border-color:var(--orange);color:var(--orange);background:var(--card2)}
+.btn:active{transform:translateY(.5px)}
+.btn.on,.gsumf.on,.gsumresort.dirty,.rankhead .rankbtn.dirty{background:var(--accent-soft);border-color:var(--orange);color:var(--orange);font-weight:600}
+.btn.theme-toggle{padding:3px;border-radius:10px;background:var(--bg2);border-color:var(--border)}
+.btn.theme-toggle:hover{border-color:var(--border-strong);color:var(--muted)}
+.btn.theme-toggle span{height:28px;padding:0 11px;border-radius:8px}
+html[data-theme="light"] .btn.theme-toggle .tt-light{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.14)}
+html[data-theme="dark"] .btn.theme-toggle .tt-dark{background:var(--card2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.livebar{font-family:var(--font-mono);font-size:11px;padding:5px 12px;background:var(--card);border-color:var(--border);font-variant-numeric:tabular-nums}
+.livebar .lsrc{font-family:var(--font-sans);font-size:10.5px}
+.livebar.ok{border-color:var(--ok-bd);color:var(--ok);background:var(--ok-bg)}
+.livebar.ok .ld{background:var(--ok)}
+.livebar.warn{border-color:var(--warn-bd);color:var(--warn);background:var(--warn-bg)}
+.livebar.warn .ld{background:var(--warn)}
+.livebar.err{border-color:var(--err-bd);color:var(--err);background:var(--err-bg)}
+.livebar.err .ld{background:var(--err)}
+
+/* KPI — 숫자 중심의 고대비 카드 */
+.kpis{gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow-1);
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.kpi:hover{border-color:var(--border-strong);box-shadow:var(--shadow-2)}
+.kpi .lbl{font-size:11.5px;font-weight:500;color:var(--muted);letter-spacing:.01em}
+.kpi .val{font-family:var(--font-mono);font-size:21px;font-weight:600;letter-spacing:-.6px;line-height:1.3;
+  font-variant-numeric:tabular-nums;margin-top:5px}
+.kpi .val.up{color:var(--up)} .kpi .val.down{color:var(--down)}
+.kpi .sml{font-size:11px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* 범례 · 칩 */
+.legendbar{gap:8px;margin:0 0 16px;font-size:11.5px}
+.chip{border-radius:999px;padding:4px 10px;background:var(--card);color:var(--muted);font-weight:500;gap:7px}
+.chip b{font-family:var(--font-mono);font-weight:600;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px}
+.statuspill{font-weight:600;letter-spacing:.01em}
+.s-direct{color:var(--ok);border-color:var(--ok-bd);background:var(--ok-bg)}
+.s-proxy{color:var(--warn);border-color:var(--warn-bd);background:var(--warn-bg)}
+.s-partial{color:var(--part);border-color:var(--part-bd);background:var(--part-bg)}
+.s-missing{color:var(--err);border-color:var(--err-bd);background:var(--err-bg)}
+
+/* 통합 컨트롤 바 */
+.ctlbar{border-radius:14px;padding:8px 12px;background:var(--card);box-shadow:var(--shadow-1);margin-bottom:16px;
+  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.ctlbar .ctlrow{gap:7px;padding:3px 0}
+.ctlbar .ctlrow+.ctlrow{margin-top:5px;padding-top:7px}
+.ctlbar .cl{font-size:12.5px;font-weight:700;letter-spacing:-.1px}
+.ctlbar .csub{font-size:10.5px;color:var(--dim)}
+.ctlbar .cnote{font-family:var(--font-mono);font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.ctlbar .btn{padding:5px 11px;font-size:11.5px;border-radius:8px}
+.ctlbar .cl .who{color:var(--orange);border-color:var(--accent-line);background:var(--accent-soft)}
+.ctlbar.sticky{box-shadow:var(--shadow-2)}
+html[data-theme="light"] .ctlbar.sticky{box-shadow:0 8px 22px rgba(15,23,42,.10)}
+.chipbar,.cperbar{border-radius:11px;border-color:var(--border);background:var(--card2)}
+.cperbar .cpmark{font-family:var(--font-mono)}
+
+/* 상단 '언제 보나' 모아보기 */
+.gsum{border-radius:16px;margin:14px 0 8px;background:var(--card);box-shadow:var(--shadow-1)}
+.gsum.stuck{box-shadow:var(--shadow-2)}
+html[data-theme="light"] .gsum.stuck{box-shadow:0 12px 28px rgba(15,23,42,.14)}
+.gsumhead{padding:12px 14px;gap:10px 12px;background:linear-gradient(180deg,var(--card2),var(--card))}
+.gsumttl>b{font-size:14px;font-weight:700;letter-spacing:-.2px}
+.gsumttl .gsumsub{font-size:11px;line-height:1.5;color:var(--dim)}
+.gsumf{font-size:11.5px;font-weight:500;padding:5px 11px;border-radius:999px;border-color:var(--border);background:var(--card);color:var(--muted)}
+.gsumf:hover{border-color:var(--orange);color:var(--text);background:var(--card2)}
+.gsumf.on{background:var(--accent-soft);border-color:var(--orange);color:var(--orange);font-weight:600}
+.gsumf[data-f="cold"].on{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--zone-cold)}
+.gsumf[data-f="mid"].on{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--zone-mid)}
+.gsumf[data-f="hot"].on{background:var(--err-bg);border-color:var(--err-bd);color:var(--zone-hot)}
+html[data-theme="light"] .gsumf[data-f="cold"].on{color:var(--zone-cold)}
+html[data-theme="light"] .gsumf[data-f="mid"].on{color:var(--zone-mid)}
+html[data-theme="light"] .gsumf[data-f="hot"].on{color:var(--zone-hot)}
+.gsumshown{font-family:var(--font-mono);font-size:10.5px;font-variant-numeric:tabular-nums}
+.gsumcols{padding:9px 10px 7px;font-size:10.5px;letter-spacing:.02em}
+.gsumrow{padding:8px 10px;transition:background-color .15s ease}
+.gsumrow .gn{font-family:var(--font-mono);font-size:10.5px;font-weight:600;color:var(--muted);background:var(--card2);font-variant-numeric:tabular-nums}
+.gsumrow .gname{font-size:12.5px;font-weight:600}
+.gsumrow .gv,.gsumrow .gwhy b{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.gsumrow .guse{font-size:11px;line-height:1.45}
+.gsumresort,.gsumtoggle{min-height:30px}
+.gsumbody{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+
+/* 카드 · 차트 · 표 */
+.grid{gap:18px}
+.card{border-radius:16px;padding:16px 18px 13px;box-shadow:var(--shadow-1);
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.card:hover{border-color:var(--border-strong)}
+.chead{gap:12px}
+.ctitle{font-size:15.5px;font-weight:600;letter-spacing:-.2px;gap:8px}
+.num{font-family:var(--font-mono);font-size:10.5px;font-weight:600;color:var(--muted);background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
+.cdesc{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+.badge .b1{font-size:11px;color:var(--muted);font-weight:500}
+.badge .b2{font-family:var(--font-mono);font-size:19px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.3}
+.badge .b3{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.stats{gap:18px;margin:11px 0 6px}
+.stats b{font-family:var(--font-mono);font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}
+.stats span{font-size:10.5px;color:var(--dim)}
+.subtitle{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.01em}
+.note{border-left:2px solid var(--orange);background:var(--card2);color:var(--muted);line-height:1.5}
+.foot{font-size:10.8px;color:var(--dim);border-top:1px solid var(--border);line-height:1.5}
+.foot .src{font-variant-numeric:tabular-nums}
+.guide{border-radius:12px;background:var(--card2);border-color:var(--border)}
+.guide .gbox{border-radius:9px;background:var(--card);border-color:var(--border)}
+.guide .gzone,.gsum .gzone{font-weight:600}
+.guide .gzone.hot,.gsum .gzone.hot{color:var(--zone-hot);border-color:var(--err-bd);background:var(--err-bg)}
+.guide .gzone.cold,.gsum .gzone.cold{color:var(--zone-cold);border-color:var(--ok-bd);background:var(--ok-bg)}
+.guide .gzone.mid,.gsum .gzone.mid{color:var(--zone-mid);border-color:var(--warn-bd);background:var(--warn-bg)}
+html[data-theme="light"] .guide .gzone.hot,html[data-theme="light"] .gsum .gzone.hot{color:var(--zone-hot)}
+html[data-theme="light"] .guide .gzone.cold,html[data-theme="light"] .gsum .gzone.cold{color:var(--zone-cold)}
+html[data-theme="light"] .guide .gzone.mid,html[data-theme="light"] .gsum .gzone.mid{color:var(--zone-mid)}
+.guide .gbox.hot{border-left-color:var(--zone-hot)}
+.guide .gbox.cold{border-left-color:var(--zone-cold)}
+.gsumcols .ghot,.gsumrow .ghot i{color:var(--zone-hot)}
+.gsumcols .gcold,.gsumrow .gcold i{color:var(--zone-cold)}
+html[data-theme="light"] .gsumcols .ghot{color:var(--zone-hot)}
+html[data-theme="light"] .gsumcols .gcold{color:var(--zone-cold)}
+.guide .ghead{font-size:11.2px;line-height:1.5}
+.rankhead .rnote{font-family:var(--font-mono);font-size:10.5px;font-variant-numeric:tabular-nums}
+.rankline{font-size:11px;line-height:1.5}
+.rankline .rscore b{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.lv{font-family:var(--font-mono);letter-spacing:.3px;padding:1px 5px;border-radius:5px}
+.lv.stale{color:var(--warn);border-color:var(--warn-bd);background:var(--warn-bg)}
+.lv.calc{color:var(--blue);border-color:rgba(96,165,250,.45);background:rgba(96,165,250,.10)}
+html[data-theme="light"] .lv.calc{color:var(--blue);border-color:rgba(29,78,216,.35);background:rgba(29,78,216,.07)}
+table.cyc{font-size:12px}
+table.cyc th{font-weight:600;color:var(--muted);letter-spacing:.02em}
+table.cyc td{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+table.cyc th:first-child,table.cyc td:first-child{font-family:var(--font-sans)}
+.empty{border-radius:12px;background:var(--card2)}
+.card.jump{outline:2px solid var(--orange);outline-offset:3px}
+
+/* 푸터 · 출처 */
+footer{margin-top:40px;font-size:11.5px;line-height:1.7;border-top:1px solid var(--border)}
+.srcrow{border-radius:11px;background:var(--card);box-shadow:var(--shadow-1)}
+.srcrow b{font-size:12px}
+.tvbox{border-radius:12px;border-color:var(--border)}
+
+/* 반응형 — 모바일 가독성 · 터치 여백 */
+@media(max-width:760px){
+  .wrap{padding:14px 12px 48px}
+  header.top{gap:10px;padding-bottom:12px;margin-bottom:12px;align-items:center}
+  .logo{width:36px;height:36px;border-radius:11px}
+  h1{font-size:19px;letter-spacing:-.3px}
+  .sub{font-size:11.5px;line-height:1.4}
+  .tools{gap:7px}
+  .btn{padding:8px 12px;min-height:34px}
+  .btn.theme-toggle span{height:28px;padding:0 9px}
+  .kpis{gap:8px;margin-bottom:14px}
+  .kpi{padding:11px 12px;border-radius:12px}
+  .kpi .val{font-size:19px}
+  .kpi .lbl{font-size:11px}
+  .ctlbar{border-radius:12px}
+  .ctlbar .btn{min-height:26px;padding:3px 9px}
+  .gsum{border-radius:13px}
+  .gsumhead{padding:8px 10px}
+  .gsumtoggle,.gsumresort{min-height:30px}
+  .gsumf{min-height:28px;padding:4px 10px}
+  .gsumrow{padding:10px 8px}
+  .gsumrow .gname{font-size:13px}
+  .card{border-radius:14px;padding:14px 13px 12px}
+  /* 모바일 카드 헤더: 제목·설명은 전체 폭으로 읽고, 현재값 배지는 아래 줄 오른쪽에 컴팩트하게 */
+  .chead{flex-wrap:wrap;gap:8px 10px}
+  .chead>div:first-child{flex:1 1 100%;min-width:0}
+  .ctitle{font-size:15px;line-height:1.4}
+  .cdesc{font-size:12px;line-height:1.55}
+  .chead .badge{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:2px 8px;margin-left:auto;text-align:right}
+  .chead .badge .b3{flex:1 1 100%}
+  .badge .b2{font-size:18px}
+  .stats{gap:14px}
+}
+@media(pointer:coarse){
+  .btn,.gsumf,.gsumtoggle,.gsumresort{min-height:30px}
+  .ctlbar .btn{min-height:28px}
+  .gsumrow{min-height:44px}
+}
+
+/* 모션 최소화 선호 존중 */
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .btn:active{transform:none}
+}
 </style>
 </head>
 <body>
@@ -851,32 +1096,38 @@ document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closeChartToolt
 window.addEventListener("scroll", scheduleTooltipClose, {passive:true, capture:true});
 window.addEventListener("resize", ()=>{ closeChartTooltips(null); }, {passive:true});
 
+/* UI UX Pro Max: 차트 눈금·격자·기준선 색을 현재 테마의 CSS 토큰에서 읽는다 */
+function cssVar(name, fallback){
+  try{ const v=getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v||fallback; }catch(e){ return fallback; }
+}
 function baseOptions(ind, spanDays, logScale){
+  const cTick=cssVar("--chart-tick","#6b7686"), cGrid=cssVar("--chart-grid","rgba(120,130,150,.10)"),
+        cBorder=cssVar("--chart-border","#2a3242"), cLabel=cssVar("--chart-label","#9aa4b2");
   const ann = [];
   (ind.chart.refs||[]).forEach(r=>{
     if(typeof r.y!=="number") return;
     ann.push({type:"line", yMin:r.y, yMax:r.y, borderColor:"rgba(154,164,178,.55)", borderWidth:1,
-      borderDash:[5,4], label:{display:true,content:r.label,position:"end",color:"#9aa4b2",
+      borderDash:[5,4], label:{display:true,content:r.label,position:"end",color:cLabel,
       backgroundColor:"transparent",font:{size:9}}});
   });
   return {
     responsive:true, maintainAspectRatio:false, animation:false,
     interaction:{mode:"index",intersect:false},
     plugins:{
-      legend:{display:(ind.chart.line||[]).length>1, labels:{color:"#9aa4b2",boxWidth:9,boxHeight:9,font:{size:10}}},
-      tooltip:{enabled:TT_ON,backgroundColor:"rgba(12,16,24,.95)",borderColor:"#2a3242",borderWidth:1,
-        titleColor:"#e6e9ef",bodyColor:"#cfd6e2",padding:9,displayColors:true,
+      legend:{display:(ind.chart.line||[]).length>1, labels:{color:cLabel,boxWidth:9,boxHeight:9,font:{size:10}}},
+      tooltip:{enabled:TT_ON,backgroundColor:"rgba(2,6,23,.96)",borderColor:"#334155",borderWidth:1,
+        titleColor:"#F8FAFC",bodyColor:"#CBD5E1",padding:9,displayColors:true,
         callbacks:{title:(items)=>fmtDate(items[0].parsed.x),
           label:(c)=> `${c.dataset.label}: ${fmtCompact(c.parsed.y)}`}},
       annotation:{annotations:ann}
     },
     scales:{
-      x:{type:"linear",grid:{color:"rgba(120,130,150,.10)"},border:{color:"#2a3242"},
-         ticks:{color:"#6b7686",font:{size:9.5},maxRotation:0,autoSkip:true,maxTicksLimit:9,
+      x:{type:"linear",grid:{color:cGrid},border:{color:cBorder},
+         ticks:{color:cTick,font:{size:9.5},maxRotation:0,autoSkip:true,maxTicksLimit:9,
                 callback:(v)=>fmtTick(v,spanDays)}},
       y:{type: logScale?"logarithmic":"linear",position:"left",
-         grid:{color:"rgba(120,130,150,.10)"},border:{color:"#2a3242"},
-         ticks:{color:"#6b7686",font:{size:9.5},callback:function(v){
+         grid:{color:cGrid},border:{color:cBorder},
+         ticks:{color:cTick,font:{size:9.5},callback:function(v){
              const range=Math.abs((this.max||0)-(this.min||0));
              return fmtAxisTick(v, range/5);
            },
@@ -2782,8 +3033,8 @@ function makeCard(ind, grpEl, num, rank){
         if(isFinite(t0) && isFinite(t1) && t1>t0){ opts.scales.x.min=t0; opts.scales.x.max=t1; }
       }
       if((ind.chart.line||[]).some(d=>d.axis==="y2")){
-        opts.scales.y2 = {position:"right", grid:{display:false}, border:{color:"#2a3242"},
-          ticks:{color:"#6b7686", font:{size:9}, callback:function(v){
+        opts.scales.y2 = {position:"right", grid:{display:false}, border:{color:cssVar("--chart-border","#2a3242")},
+          ticks:{color:cssVar("--chart-tick","#6b7686"), font:{size:9}, callback:function(v){
               const range=Math.abs((this.max||0)-(this.min||0));
               return fmtAxisTick(v, range/5);
             }}};
@@ -2998,6 +3249,9 @@ function setTheme(t){
   if(DATA){ Object.values(Chart.instances||{}).forEach(c=>{ if(c.options.plugins.legend) c.update("none"); }); }
   /* TradingView 위젯도 같은 테마로 다시 만든다 */
   try{ tvRebuildThemes(); }catch(e){}
+  /* UI UX Pro Max: 차트 눈금·격자 색도 새 테마 토큰으로 다시 그린다 (#1 대표 차트 포함) */
+  try{ redrawAll(); }catch(e){}
+  try{ applyHeroBar(); }catch(e){}
 }
 themeBtn.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 
